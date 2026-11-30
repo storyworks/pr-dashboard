@@ -1,0 +1,23 @@
+# PR Dashboard
+
+A dashboard for your open JesusFilm/core PRs. It's a static page that calls the GitHub API straight from your browser, so there's no server.
+
+The first time you open it, paste a GitHub token with `repo` scope (`gh auth token` prints the one the GitHub CLI uses). It's stored in that browser's localStorage and sent only to api.github.com. **Forget token** clears it.
+
+## How it works
+
+- **Polling:** every 5s while the tab is visible. It pauses when the tab is hidden and refreshes as soon as you come back.
+- **Ready to test:** each card shows a preview link (from the `Deploy Preview (<app>, N/merge)` check) or a stage link.
+  - Stage readiness: has the `on stage` label → merged into `stage` → stage deploy for the PR's apps/APIs finished.
+  - PRs with no preview that still need testing get `on stage` added automatically, once per PR, while the page is open.
+- **Tested:** set by a comment you post containing the hidden `<!-- pr-dashboard:tested sha=... -->` marker. **📋 Copy test comment** builds that comment for you. You can also use "Mark tested".
+  - The tick stays across later commits unless they change app code in files this PR touches.
+- **Your data:** manual overrides and the record of auto-labelled PRs are kept in this browser's localStorage.
+
+## Files
+
+- `index.html`: page and UI
+- `js/github.js`: API calls and token storage
+- `js/data.js`: queries and caching
+- `js/evaluate.js`: checklist and status logic
+- `js/backend.js`: builds the state and runs actions

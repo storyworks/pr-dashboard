@@ -1,0 +1,515 @@
+// Turns one PR's GitHub data into a dashboard card: a checklist of items,
+// each either your move ("todo"), someone else's ("wait"), finished ("done") or not applicable ("na").
+import { compare, fetchCheckRuns } from './data.js'
+
+export const TEST_MARKER = /<!--\s*pr-dashboard:tested sha=([0-9a-f]{7,40})\s*-->/
+const STAGE_LABEL = 'on stage'
+const STAGE_BOT = 'stage-branch-merger'
+
+const STAGE_URLS = {
+  'journeys-admin': 'https://admin-stage.nextstep.is',
+  journeys: 'https://your-stage.nextstep.is',
+  arclight: 'https://core-stage.arclight.org',
+  nexus: 'https://nexus-stage.jesusfilm.org'
+}
+const DEFAULT_STAGE_URL = STAGE_URLS['journeys-admin']
+
+const IGNORED_CHECKS = /^(CodeRabbit|license\/cla|Infracost|collect-event)$/
+const WARNING_CHECKS = /^codecov\//
+const FAILED_CONCLUSIONS = new Set(['FAILURE', 'TIMED_OUT', 'STARTUP_FAILURE', 'ACTION_REQUIRED', 'CANCELLED', 'ERROR'])
+const FLAKY_CHECKS = /^(test \(|build$|Deploy Preview|deploy-status$|Playwright E2E|affected$)/
+
+// Files whose changes mean someone should click through the app again.
+export function needsTestingFile(path) {
+  if (!/^(apps|apis|libs)\//.test(path)) return false
+  if (/^apps\/[^/]+-e2e\//.test(path)) return false
+  return !/(\.spec\.|\.test\.|\.stories\.|__snapshots__\/|\/__mocks__\/|\.md$)/.test(path)
+}
+
+function projectsFromFiles(paths) {
+  const projects = new Set()
+  for (const path of paths) {
+    const match = path.match(/^(apps|apis)\/([^/]+)\//)
+    if (match && !match[2].endsWith('-e2e')) projects.add(match[2])
+  }
+  return [...projects]
+}
+
+function shortSha(sha) {
+  return sha.slice(0, 7)
+}
+
+// ---------- CI ----------
+
+function latestChecks(contexts) {
+  const byName = new Map()
+  for (const node of contexts) {
+    const isCheckRun = node.__typename === 'CheckRun'
+    const check = isCheckRun
+      ? {
+          name: node.name,
+          running: node.status !== 'COMPLETED',
+          conclusion: node.conclusion,
+          url: node.detailsUrl,
+          at: node.startedAt ?? '',
+          runId: node.checkSuite?.workflowRun?.databaseId ?? null,
+          workflow: node.checkSuite?.workflowRun?.workflow?.name ?? ''
+        }
+      : {
+          name: node.context,
+          running: node.state === 'PENDING' || node.state === 'EXPECTED',
+          conclusion: node.state === 'SUCCESS' ? 'SUCCESS' : node.state,
+          url: node.targetUrl,
+          at: node.createdAt ?? '',
+          runId: null,
+          workflow: ''
+        }
+    const existing = byName.get(check.name)
+    if (!existing || check.at > existing.at) byName.set(check.name, check)
+  }
+  return [...byName.values()]
+}
+
+function dangerHint(pr) {
+  const reasons = []
+  const actions = []
+  if (pr.assignees.nodes.length === 0) {
+    reasons.push('no assignee')
+    actions.push({ type: 'assign-me', label: 'Assign me' })
+  }
+  if (pr.reviewRequests.nodes.length === 0 && pr.latestOpinionatedReviews.nodes.length === 0) {
+    reasons.push('no reviewer requested')
+    actions.push({ type: 'request-review', label: 'Request review' })
+  }
+  if (reasons.length === 0) return { hint: 'Check the PR title matches `type(scope): subject`', actions }
+  return { hint: `Danger: ${reasons.join(', ')}. It re-runs by itself once fixed.`, actions }
+}
+
+function checkHint(check, pr) {
+  if (check.name === 'danger' || check.name === 'Danger') return { ...dangerHint(pr), flaky: false }
+  if (check.conclusion === 'CANCELLED') return { hint: 'Cancelled — re-run it', actions: [], flaky: true }
+  if (check.name === 'lint-work') {
+    return { hint: 'Run `pnpm lint:changed --fix`, then `pnpm exec nx affected --target=type-check --base=origin/main`', actions: [], flaky: false }
+  }
+  if (check.name === 'graphql-schema-check') {
+    return { hint: 'Run `nx generate-graphql <api>` and `nx generate-graphql api-gateway`, then commit', actions: [], flaky: false }
+  }
+  if (check.name === 'prisma-migration-check') {
+    return { hint: 'Add a Prisma migration, or add the `skip-migration-check` label and re-run', actions: [], flaky: false }
+  }
+  if (check.name.startsWith('test (')) {
+    return { hint: 'Usually flaky — re-run. Locally: `pnpm exec nx test <project>`', actions: [], flaky: true }
+  }
+  if (FLAKY_CHECKS.test(check.name)) return { hint: 'Usually infra/flaky — re-run', actions: [], flaky: true }
+  return { hint: 'Open the log', actions: [], flaky: false }
+}
+
+function evaluateChecks(pr, checks) {
+  const visible = checks.filter((check) => !IGNORED_CHECKS.test(check.name))
+  const lintWorkCancelled = visible.some((check) => check.name === 'lint-work' && check.conclusion === 'CANCELLED')
+  const failing = []
+  const warnings = []
+  const running = []
+  for (const check of visible) {
+    if (check.running) {
+      running.push(check)
+      continue
+    }
+    if (!FAILED_CONCLUSIONS.has(check.conclusion)) continue
+    if (WARNING_CHECKS.test(check.name)) {
+      warnings.push({ name: check.name, url: check.url, hint: 'Coverage below target — not required to merge' })
+      continue
+    }
+    // A cancelled lint-work only means a newer push superseded the run; `lint` then fails as a wrapper.
+    if (check.name === 'lint-work' && check.conclusion === 'CANCELLED') continue
+    if (check.name === 'lint' && lintWorkCancelled) continue
+    failing.push({ name: check.name, url: check.url, runId: check.runId, ...checkHint(check, pr) })
+  }
+  return { failing, warnings, running }
+}
+
+// ---------- previews ----------
+
+function evaluatePreviews(pr, checks) {
+  const previews = []
+  for (const check of checks) {
+    const match = check.name.match(/^Deploy Preview \(([^,]+), \d+\/merge/)
+    if (!match) continue
+    const app = match[1]
+    let state = 'ready'
+    if (check.running) state = 'deploying'
+    else if (check.conclusion !== 'SUCCESS') state = 'failed'
+    previews.push({ app, state, url: `https://${app}-${pr.number}-jesusfilm.vercel.app`, logUrl: check.url, runId: check.runId })
+  }
+  const appDeployChecks = checks.filter((check) => /deploy/i.test(check.workflow) || /^Deploy (Preview|Production)$/.test(check.name))
+  const appDeployRunning = appDeployChecks.some((check) => check.running)
+  const previewSkipped = checks.some((check) => check.name === 'Deploy Preview' && check.conclusion === 'SKIPPED')
+  const determined = previews.length > 0 || (previewSkipped && !appDeployRunning) || (appDeployChecks.length > 0 && !appDeployRunning)
+  return { previews, determined }
+}
+
+// ---------- stage ----------
+
+async function evaluateStageDeploy(pr, ctx, projects) {
+  const runs = await ctx.getStageRuns()
+  const shas = [...new Set(runs.map((run) => run.sha))].slice(0, 12)
+  const containment = await Promise.all(shas.map(async (sha) => ({ sha, result: await compare(sha, pr.headRefOid) })))
+  const containing = new Set(containment.filter(({ result }) => ['behind', 'identical'].includes(result.status)).map(({ sha }) => sha))
+  if (containing.size === 0) return { state: 'queued' }
+
+  const relevantRuns = runs.filter((run) => containing.has(run.sha))
+  const runningRun = relevantRuns.find((run) => run.status !== 'completed')
+  if (runningRun) return { state: 'deploying', url: runningRun.url }
+
+  // Newest containing commit first: its deploy jobs are what's live now.
+  const orderedShas = shas.filter((sha) => containing.has(sha)).slice(0, 4)
+  for (const sha of orderedShas) {
+    const checkRuns = await fetchCheckRuns(sha)
+    const deployRuns = checkRuns.filter((run) =>
+      projects.some((project) => new RegExp(`^(Deploy (Preview|Production) \\(${project}, stage|${project} / build-and-deploy)`).test(run.name))
+    )
+    const failed = deployRuns.find((run) => run.status === 'completed' && !['success', 'skipped'].includes(run.conclusion))
+    if (failed) return { state: 'failed', url: failed.url }
+    if (deployRuns.some((run) => run.conclusion === 'success')) return { state: 'deployed' }
+  }
+  const failedRun = relevantRuns.find((run) => run.conclusion === 'failure')
+  if (failedRun && projects.length === 0) return { state: 'failed', url: failedRun.url }
+  return { state: 'deployed' }
+}
+
+function stageLinks(projects) {
+  const links = projects.filter((project) => STAGE_URLS[project]).map((project) => ({ label: `${project} (stage)`, url: STAGE_URLS[project] }))
+  if (links.length === 0) links.push({ label: 'journeys-admin (stage)', url: DEFAULT_STAGE_URL })
+  return links
+}
+
+function latestStageLabelAt(pr) {
+  const events = pr.timelineItems.nodes.filter((event) => event.label?.name === STAGE_LABEL)
+  return events.length ? events[events.length - 1].createdAt : null
+}
+
+async function evaluateStage(pr, ctx, projects, autoLabelAllowed) {
+  const hasLabel = pr.labels.nodes.some((label) => label.name === STAGE_LABEL)
+  if (!hasLabel) {
+    if (autoLabelAllowed && (await ctx.autoLabel(pr.number))) {
+      return { state: 'wait', label: 'Added “on stage” — waiting for the stage merge bot', auto: true }
+    }
+    return { state: 'todo', tag: 'grey', label: 'Add “on stage” label to test on stage', actions: [{ type: 'add-stage-label', label: 'Add on stage' }] }
+  }
+
+  const inStage = ctx.stageSha ? await compare(ctx.stageSha, pr.headRefOid) : { status: 'unknown' }
+  if (!['behind', 'identical'].includes(inStage.status)) {
+    const labelAt = latestStageLabelAt(pr) ?? ''
+    const botComments = pr.comments.nodes.filter((comment) => comment.author?.login === STAGE_BOT && comment.createdAt >= labelAt)
+    const lastBot = botComments[botComments.length - 1]
+    if (lastBot && /conflict/i.test(lastBot.body)) {
+      return { state: 'todo', tag: 'red', label: 'Fix stage merge conflict (merge into stage by hand)', short: 'Fix stage conflict', link: lastBot.url }
+    }
+    return { state: 'wait', label: 'Waiting for the bot to merge into stage' }
+  }
+
+  const deploy = await evaluateStageDeploy(pr, ctx, projects)
+  if (deploy.state === 'queued') return { state: 'wait', label: 'In stage — deploy not started yet' }
+  if (deploy.state === 'deploying') return { state: 'wait', label: 'Stage deploying', link: deploy.url }
+  if (deploy.state === 'failed') return { state: 'todo', tag: 'red', label: 'Stage deploy failed', link: deploy.url }
+  return { state: 'todo', tag: 'blue', label: 'Test on stage', links: stageLinks(projects), ready: true }
+}
+
+// ---------- manual testing ----------
+
+export function extractTestingSteps(body) {
+  if (!body) return ''
+  const sections = body.split(/\n(?=#{1,4} )/)
+  const wanted = sections.filter((section) => {
+    const heading = section.match(/^#{1,4} (.*)/)?.[1] ?? ''
+    if (/coderabbit/i.test(heading)) return false
+    return /manual|\bqa\b|walkthrough|how to test|test plan|testing|verif/i.test(heading)
+  })
+  return wanted
+    .map((section) =>
+      section
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/^.*Generated with \[Claude Code\].*$/gm, '')
+        .trim()
+    )
+    .join('\n\n')
+    .trim()
+}
+
+function testHistory(pr, login) {
+  return pr.comments.nodes
+    .filter((comment) => comment.author?.login === login && TEST_MARKER.test(comment.body))
+    .map((comment) => {
+      const sha = comment.body.match(TEST_MARKER)[1]
+      const firstLine =
+        comment.body
+          .split('\n')
+          .map((line) => line.trim())
+          .find((line) => line && !TEST_MARKER.test(line)) ?? ''
+      return { sha: shortSha(sha), fullSha: sha, url: comment.url, createdAt: comment.createdAt, firstLine }
+    })
+    .reverse()
+}
+
+async function evaluateTested(pr, override, history) {
+  const candidates = []
+  if (history[0]) candidates.push({ sha: history[0].fullSha, at: history[0].createdAt, source: 'comment' })
+  if (override?.tested) candidates.push({ sha: override.tested.sha, at: override.tested.at, source: 'manual' })
+  candidates.sort((a, b) => b.at.localeCompare(a.at))
+  const latest = candidates[0]
+  if (!latest) return { tested: false }
+  if (pr.headRefOid.startsWith(latest.sha)) return { tested: true, sha: shortSha(latest.sha), source: latest.source }
+
+  // Only count files this PR itself changes, so merging main into the branch doesn't reset the tick.
+  const prFiles = new Set(pr.files.nodes.map((file) => file.path))
+  const since = await compare(latest.sha, pr.headRefOid)
+  const changed = since.files.filter((path) => prFiles.has(path) && needsTestingFile(path))
+  if (since.status !== 'unknown' && changed.length === 0) {
+    return { tested: true, sha: shortSha(latest.sha), source: latest.source, carried: true }
+  }
+  return { tested: false, staleSha: shortSha(latest.sha), changedSince: changed }
+}
+
+function buildCommentDraft(pr, steps, where) {
+  const sha = shortSha(pr.headRefOid)
+  const stepLines = steps
+    ? steps
+        .split('\n')
+        .filter((line) => !/^#{1,4} /.test(line))
+        .map((line) => line.replace(/^\s*(?:[-*]|\d+\.)\s+(?:\[[ xX]\]\s+)?/, '- [x] '))
+        .join('\n')
+        .trim()
+    : '- [x] <what you checked>'
+  const whereText = where ? `[${where.label}](${where.url})` : 'preview'
+  return [
+    `<!-- pr-dashboard:tested sha=${sha} -->`,
+    `✅ **Manually tested** on ${whereText} at ${sha} — working as expected.`,
+    '',
+    '**What I checked**',
+    stepLines,
+    '',
+    '<!-- drop screenshots / video below -->',
+    ''
+  ].join('\n')
+}
+
+// ---------- reviews ----------
+
+function evaluateReview(pr) {
+  const requested = pr.reviewRequests.nodes.map((node) => node.requestedReviewer?.login ?? node.requestedReviewer?.name).filter(Boolean)
+  const reviews = pr.latestOpinionatedReviews.nodes
+  const unresolved = pr.reviewThreads.nodes.filter((thread) => !thread.isResolved).length
+  const threadNote = unresolved ? ` · ${unresolved} unresolved thread${unresolved === 1 ? '' : 's'}` : ''
+  const items = []
+
+  if (requested.length === 0 && reviews.length === 0) {
+    items.push({ key: 'reviewer', state: 'todo', tag: 'grey', label: 'Request a reviewer', actions: [{ type: 'request-review', label: 'Request review' }] })
+    items.push({ key: 'approval', state: 'wait', label: 'Approval (needs a reviewer first)' })
+    return items
+  }
+  const reviewerNames = [...new Set([...requested, ...reviews.map((review) => review.author?.login)])].filter(Boolean)
+  items.push({ key: 'reviewer', state: 'done', label: `Reviewer: ${reviewerNames.join(', ')}` })
+
+  const approvers = reviews.filter((review) => review.state === 'APPROVED').map((review) => review.author.login)
+  if (pr.reviewDecision === 'APPROVED' || (!pr.reviewDecision && approvers.length > 0)) {
+    items.push({ key: 'approval', state: 'done', label: `Approved by ${approvers.join(', ') || 'reviewer'}${threadNote}` })
+    return items
+  }
+  if (pr.reviewDecision === 'CHANGES_REQUESTED') {
+    const changers = reviews.filter((review) => review.state === 'CHANGES_REQUESTED').map((review) => review.author.login)
+    const allReRequested = changers.every((login) => requested.includes(login))
+    if (allReRequested) {
+      items.push({ key: 'approval', state: 'wait', label: `Waiting for review from ${changers.join(', ')}${threadNote}` })
+    } else {
+      items.push({
+        key: 'approval',
+        state: 'todo',
+        tag: 'purple',
+        label: `Address feedback from ${changers.join(', ')}${threadNote}`,
+        short: 'Address feedback',
+        detail: 'Push fixes, then re-request review',
+        actions: [{ type: 'request-review', label: 'Re-request review', reviewers: changers }]
+      })
+    }
+    return items
+  }
+  items.push({ key: 'approval', state: 'wait', label: `Waiting for review from ${requested.join(', ') || reviewerNames.join(', ')}${threadNote}` })
+  return items
+}
+
+// ---------- the card ----------
+
+export async function evaluatePr(pr, ctx) {
+  const commit = pr.commits.nodes[0]?.commit
+  const checks = latestChecks(commit?.statusCheckRollup?.contexts?.nodes ?? [])
+  const override = ctx.store.prs[pr.number] ?? {}
+  const items = []
+
+  items.push(
+    pr.isDraft
+      ? { key: 'draft', state: 'todo', tag: 'grey', label: 'Mark ready for review', link: pr.url }
+      : { key: 'draft', state: 'done', label: 'Out of draft' }
+  )
+
+  const ci = evaluateChecks(pr, checks)
+  if (ci.failing.length) {
+    const rerunIds = [...new Set(ci.failing.filter((check) => check.flaky && check.runId).map((check) => check.runId))]
+    items.push({
+      key: 'ci',
+      state: 'todo',
+      tag: 'red',
+      label: `Fix CI: ${ci.failing.map((check) => check.name).join(', ')}`,
+      short: 'Fix CI',
+      failing: ci.failing,
+      actions: rerunIds.length ? [{ type: 'rerun', label: 'Re-run failed', runIds: rerunIds }] : []
+    })
+  } else if (ci.running.length) {
+    items.push({ key: 'ci', state: 'wait', label: `CI running (${ci.running.length})` })
+  } else {
+    items.push({ key: 'ci', state: 'done', label: 'CI green' })
+  }
+
+  if (pr.mergeable === 'CONFLICTING') items.push({ key: 'conflicts', state: 'todo', tag: 'red', label: 'Resolve conflicts with main', short: 'Resolve conflicts' })
+  else if (pr.mergeable === 'UNKNOWN') items.push({ key: 'conflicts', state: 'wait', label: 'Checking for conflicts' })
+  else items.push({ key: 'conflicts', state: 'done', label: 'No conflicts with main' })
+
+  items.push(...evaluateReview(pr))
+
+  // Manual testing
+  const relevantFiles = pr.files.nodes.map((file) => file.path).filter(needsTestingFile)
+  const inferredNeeded = relevantFiles.length > 0 || pr.files.totalCount > 100
+  const needed = override.testing === 'needed' ? true : override.testing === 'notNeeded' ? false : inferredNeeded
+  const history = testHistory(pr, ctx.login)
+  const tested = await evaluateTested(pr, override, history)
+  const { previews, determined } = evaluatePreviews(pr, checks)
+  const projects = projectsFromFiles(pr.files.nodes.map((file) => file.path))
+  const target = override.target ?? (previews.length ? 'preview' : determined ? 'stage' : null)
+  let testLinks = previews.filter((preview) => preview.state === 'ready').map((preview) => ({ label: `${preview.app} preview`, url: preview.url }))
+  let autoLabeled = Boolean(ctx.store.autoLabeled[pr.number])
+
+  if (!needed) {
+    items.push({ key: 'testing', state: 'na', label: override.testing === 'notNeeded' ? 'No manual testing (set by you)' : 'No manual testing needed (no app code changed)' })
+  } else if (tested.tested) {
+    const how = tested.source === 'manual' ? 'marked by you' : 'comment posted'
+    items.push({ key: 'testing', state: 'done', label: `Manually tested at ${tested.sha} (${how}${tested.carried ? ', no app changes since' : ''})` })
+  } else {
+    const retest = tested.staleSha ? ` — re-test: ${tested.changedSince.length} file(s) changed since ${tested.staleSha}` : ''
+    if (target === 'preview') {
+      const ready = previews.filter((preview) => preview.state === 'ready')
+      const deploying = previews.filter((preview) => preview.state === 'deploying')
+      const failed = previews.filter((preview) => preview.state === 'failed')
+      if (ready.length) items.push({ key: 'testing', state: 'todo', tag: 'blue', label: `Test on preview${retest}`, links: testLinks, ready: true })
+      else if (deploying.length) items.push({ key: 'testing', state: 'wait', label: 'Preview deploying', link: deploying[0].logUrl })
+      else if (failed.length) {
+        items.push({
+          key: 'testing',
+          state: 'todo',
+          tag: 'red',
+          label: 'Preview deploy failed',
+          link: failed[0].logUrl,
+          actions: failed[0].runId ? [{ type: 'rerun', label: 'Re-run failed', runIds: [failed[0].runId] }] : []
+        })
+      } else items.push({ key: 'testing', state: 'wait', label: 'Waiting for preview deploy' })
+    } else if (target === 'stage') {
+      const stage = await evaluateStage(pr, ctx, projects, !pr.isDraft && !override.target)
+      if (stage.auto) autoLabeled = true
+      if (stage.links) testLinks = stage.links
+      items.push({ key: 'testing', ...stage, label: `${stage.label}${stage.ready ? retest : ''}` })
+    } else {
+      items.push({ key: 'testing', state: 'wait', label: 'Working out where to test (CI still running)' })
+    }
+  }
+
+  const blocking = items.filter((item) => item.state === 'todo' || item.state === 'wait')
+  const readyToMerge = blocking.length === 0 && !pr.isDraft
+  if (readyToMerge) items.push({ key: 'merge', state: 'todo', tag: 'green', label: 'Merge it', link: pr.url })
+
+  const moves = items.filter((item) => item.state === 'todo')
+  const waits = items.filter((item) => item.state === 'wait')
+  let colour = 'wait'
+  if (readyToMerge) colour = 'merge'
+  else if (moves.length >= 3) colour = 'g3'
+  else if (moves.length === 2) colour = 'g2'
+  else if (moves.length === 1) colour = 'g1'
+
+  const headline = moves.length
+    ? `${moves.length} to do: ${moves.map((item) => item.short ?? item.label.split(' — ')[0]).join(' · ')}`
+    : `Waiting: ${waits.map((item) => item.label).join(' · ')}`
+
+  const steps = extractTestingSteps(pr.body)
+  const where = testLinks[0] ?? null
+  if (target === 'stage' && !testLinks.length) testLinks = stageLinks(projects)
+
+  return {
+    number: pr.number,
+    title: pr.title,
+    url: pr.url,
+    createdAt: pr.createdAt,
+    updatedAt: pr.updatedAt,
+    headSha: shortSha(pr.headRefOid),
+    fullHeadSha: pr.headRefOid,
+    isDraft: pr.isDraft,
+    colour,
+    readyToMerge,
+    moves: moves.length,
+    headline: readyToMerge ? 'Ready to merge 🎉' : headline,
+    items,
+    warnings: ci.warnings,
+    testing: {
+      needed,
+      inferredNeeded,
+      override: override.testing ?? null,
+      targetOverride: override.target ?? null,
+      target,
+      tested: tested.tested,
+      steps,
+      links: testLinks,
+      history,
+      commentDraft: buildCommentDraft(pr, steps, where)
+    },
+    autoLabeled
+  }
+}
+
+export function isBusy(pr) {
+  const state = pr.commits.nodes[0]?.commit?.statusCheckRollup?.state
+  return state === 'PENDING' || state === 'EXPECTED'
+}
+
+export function evaluateReviewPr(pr, login) {
+  const requested = pr.reviewRequests.nodes.some((node) => node.requestedReviewer?.login === login)
+  const mine = pr.latestOpinionatedReviews.nodes.filter((review) => review.author?.login === login)
+  const myReview = mine[mine.length - 1]
+  const lastCommitAt = pr.commits.nodes[0]?.commit?.committedDate ?? ''
+  let status = 'You commented'
+  let rank = 3
+  if (requested) {
+    status = 'Needs your review'
+    rank = 0
+  } else if (myReview && lastCommitAt > myReview.submittedAt) {
+    status = 'New commits since your review'
+    rank = 1
+  } else if (myReview?.state === 'APPROVED') {
+    status = 'You approved'
+    rank = 4
+  } else if (myReview?.state === 'CHANGES_REQUESTED') {
+    status = 'Waiting on author'
+    rank = 2
+  }
+  const previewLinks = new Set()
+  for (const comment of pr.comments.nodes) {
+    if (!/add-pr-comment:/.test(comment.body)) continue
+    for (const url of comment.body.match(/https:\/\/[a-z0-9-]+-\d+-jesusfilm\.vercel\.app/g) ?? []) previewLinks.add(url)
+  }
+  return {
+    number: pr.number,
+    title: pr.title,
+    url: pr.url,
+    author: pr.author?.login,
+    isDraft: pr.isDraft,
+    createdAt: pr.createdAt,
+    status,
+    rank,
+    links: [...previewLinks].map((url) => ({ label: url.replace('https://', '').replace('-jesusfilm.vercel.app', ''), url }))
+  }
+}

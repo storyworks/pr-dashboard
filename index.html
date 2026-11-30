@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR Dashboard</title>
+<style>
+:root {
+  --bg: #f4f3ef;
+  --surface: #ffffff;
+  --text: #1d1f23;
+  --muted: #6b6f76;
+  --border: #e2e0da;
+  --g1: #e4f4e1;
+  --g2: #cdebc8;
+  --g3: #addda6;
+  --merge: #8ad685;
+  --merge-glow: rgba(46, 160, 67, 0.55);
+  --wait: #fbefc2;
+  --wait-border: #ecd48a;
+  --green-border: #8cc884;
+  --ghost: #e7e6e2;
+  --tag-red: #d1453b;
+  --tag-blue: #2f6fd6;
+  --tag-purple: #8a4fd1;
+  --tag-grey: #8b8f96;
+  --tag-green: #2ea043;
+  --button: #ffffffcc;
+  --button-hover: #ffffff;
+  --code: #00000010;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #15171c;
+    --surface: #1f2228;
+    --text: #e8e9ec;
+    --muted: #9a9ea7;
+    --border: #2e323a;
+    --g1: #1c3123;
+    --g2: #20412a;
+    --g3: #255332;
+    --merge: #2c6a3b;
+    --merge-glow: rgba(87, 211, 116, 0.5);
+    --wait: #3d3518;
+    --wait-border: #6b5c26;
+    --green-border: #3c7a4a;
+    --ghost: #24262b;
+    --tag-red: #f0665c;
+    --tag-blue: #6b9ef0;
+    --tag-purple: #b48af0;
+    --tag-grey: #8b8f96;
+    --tag-green: #57d374;
+    --button: #ffffff14;
+    --button-hover: #ffffff26;
+    --code: #ffffff14;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+header.top {
+  position: sticky; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 12px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+header.top h1 { font-size: 16px; margin: 0; }
+.tabs { display: flex; gap: 4px; }
+.tabs button {
+  border: 1px solid var(--border); background: transparent; color: var(--text);
+  padding: 5px 12px; border-radius: 999px; cursor: pointer; font: inherit;
+}
+.tabs button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+.status { margin-left: auto; color: var(--muted); font-size: 12px; }
+.status .error { color: var(--tag-red); }
+main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; align-items: start; }
+@media (max-width: 480px) { main { padding: 12px 16px; } .grid { grid-template-columns: 1fr; } }
+
+.card {
+  border-radius: 12px; padding: 12px 14px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface);
+  transition: background 0.3s;
+}
+.card.g1 { background: var(--g1); border-color: var(--green-border); }
+.card.g2 { background: var(--g2); border-color: var(--green-border); }
+.card.g3 { background: var(--g3); border-color: var(--green-border); }
+.card.wait { background: var(--wait); border-color: var(--wait-border); }
+.card.merge { background: var(--merge); border: 2px solid var(--tag-green); animation: pulse 2s ease-in-out infinite; }
+.card.ghost { background: var(--ghost); opacity: 0.55; cursor: default; }
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 var(--merge-glow); }
+  50% { box-shadow: 0 0 14px 4px var(--merge-glow); }
+}
+@media (prefers-reduced-motion: reduce) { .card.merge { animation: none; box-shadow: 0 0 10px 3px var(--merge-glow); } }
+
+.card-head { display: flex; gap: 8px; align-items: baseline; }
+.num {
+  flex: none; font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--button); border: 1px solid var(--border); color: var(--text);
+  border-radius: 6px; padding: 1px 6px; cursor: copy;
+}
+.num:hover { background: var(--button-hover); }
+.num.copied::after { content: " copied"; font-weight: 400; color: var(--muted); }
+.title { color: var(--text); text-decoration: none; font-weight: 600; }
+.title:hover { text-decoration: underline; }
+.headline { margin: 6px 0 8px; font-weight: 600; font-size: 13px; }
+.badge { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--code); color: var(--muted); margin-left: 6px; font-weight: 500; }
+
+ul.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+ul.items li { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+ul.items li.wait { color: var(--muted); }
+ul.items li .label { flex: 1 1 180px; min-width: 0; }
+.tag { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; }
+.tag.red { background: var(--tag-red); } .tag.blue { background: var(--tag-blue); }
+.tag.purple { background: var(--tag-purple); } .tag.grey { background: var(--tag-grey); }
+.tag.green { background: var(--tag-green); }
+.done-line { margin-top: 6px; color: var(--muted); font-size: 12px; }
+
+.links { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.chip, .btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  font: 12px system-ui, sans-serif; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--button); color: var(--text);
+  text-decoration: none; cursor: pointer;
+}
+.chip:hover, .btn:hover { background: var(--button-hover); }
+.btn.primary { border-color: var(--tag-blue); }
+.btn:disabled { opacity: 0.5; cursor: wait; }
+.small-link { font-size: 12px; color: var(--muted); }
+
+.panel { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); cursor: default; display: grid; gap: 10px; }
+.panel h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 4px; }
+.steps { white-space: pre-wrap; background: var(--code); padding: 8px; border-radius: 8px; font-size: 12.5px; max-height: 260px; overflow: auto; margin: 0; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+select { font: inherit; font-size: 12px; background: var(--button); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 2px 4px; }
+.failing { display: grid; gap: 4px; font-size: 12.5px; }
+.failing code, .hint code { background: var(--code); padding: 0 4px; border-radius: 4px; }
+.history { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; font-size: 12.5px; }
+.empty { color: var(--muted); padding: 30px 0; text-align: center; }
+
+.token-form { max-width: 520px; margin: 40px auto; display: grid; gap: 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+.token-form h2 { margin: 0; font-size: 18px; }
+.token-form p { margin: 0; color: var(--muted); }
+.token-form code { background: var(--code); padding: 0 4px; border-radius: 4px; }
+.token-form input { font: 14px ui-monospace, monospace; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.token-form .error { color: var(--tag-red); }
+
+h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 28px 0 8px; }
+.closed-list, .review-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.closed-list li, .review-list li {
+  display: flex; gap: 10px; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border);
+}
+.closed-list .when, .review-list .who { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.review-status { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.review-status.r0, .review-status.r1 { color: var(--tag-green); }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>PR Dashboard</h1>
+  <nav class="tabs">
+    <button data-tab="mine" class="active">My PRs</button>
+    <button data-tab="review">To review</button>
+  </nav>
+  <span class="status" id="status">Loading…</span>
+  <button class="btn" id="sign-out" hidden>Forget token</button>
+</header>
+<main id="app"></main>
+
+<script type="module">
+import { getState, runAction } from './js/backend.js'
+import { AuthError, getToken, setToken } from './js/github.js'
+
+const app = document.getElementById('app')
+const statusEl = document.getElementById('status')
+const POLL_MS = 5000
+
+let state = null
+let lastJson = ''
+let tab = 'mine'
+let timer = null
+const expanded = new Set()
+// Every open PR seen since this page loaded: closed ones stay in place, faded, until reload.
+const seenOpen = new Map()
+
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
+const md = (text) => esc(text).replace(/`([^`]+)`/g, '<code>$1</code>')
+const ago = (iso) => {
+  const minutes = Math.round((Date.now() - new Date(iso)) / 60000)
+  if (minutes < 60) return `${minutes}m ago`
+  if (minutes < 1440) return `${Math.round(minutes / 60)}h ago`
+  return `${Math.round(minutes / 1440)}d ago`
+}
+
+// ---------- polling: only while this tab is visible ----------
+
+async function poll(force = false) {
+  clearTimeout(timer)
+  if (document.hidden || !getToken()) return
+  try {
+    acceptState(await getState(force))
+  } catch (error) {
+    if (error instanceof AuthError) return showTokenForm(error.message)
+    statusEl.innerHTML = `<span class="error">${esc(error.message)}</span>`
+  }
+  if (!document.hidden) timer = setTimeout(poll, POLL_MS)
+}
+
+function acceptState(next) {
+  state = next
+  for (const card of next.mine) seenOpen.set(card.number, card)
+  statusEl.textContent = `Updated ${new Date(next.fetchedAt).toLocaleTimeString()} · API ${next.rateLimit.remaining} left`
+  const json = JSON.stringify([next.mine, next.review, next.closed])
+  if (json === lastJson) return
+  lastJson = json
+  render()
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) clearTimeout(timer)
+  else poll(true)
+})
+window.addEventListener('pageshow', () => poll(true))
+
+// ---------- rendering ----------
+
+function render() {
+  if (!state) return
+  document.querySelectorAll('.tabs button').forEach((button) => {
+    const count = button.dataset.tab === 'mine' ? state.mine.length : state.review.length
+    button.textContent = `${button.dataset.tab === 'mine' ? 'My PRs' : 'To review'} (${count})`
+    button.classList.toggle('active', button.dataset.tab === tab)
+  })
+  app.innerHTML = tab === 'mine' ? renderMine() : renderReview()
+}
+
+function renderMine() {
+  const openNumbers = new Set(state.mine.map((card) => card.number))
+  const closedByNumber = new Map(state.closed.map((pr) => [pr.number, pr]))
+  const ghosts = [...seenOpen.values()].filter((card) => !openNumbers.has(card.number))
+  const cards = [...state.mine, ...ghosts].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const ghostNumbers = new Set(ghosts.map((card) => card.number))
+  const grid = cards.length
+    ? `<div class="grid">${cards.map((card) => (ghostNumbers.has(card.number) ? renderGhost(card, closedByNumber.get(card.number)) : renderCard(card))).join('')}</div>`
+    : '<p class="empty">No open PRs 🎉</p>'
+  const closed = state.closed.filter((pr) => !ghostNumbers.has(pr.number))
+  const closedHtml = closed.length
+    ? `<h2 class="section">Recently closed (30 days)</h2><ul class="closed-list">${closed
+        .map(
+          (pr) => `<li>${numButton(pr.number)}<a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.title)}</a>
+            <span class="when">${pr.merged ? '🟣 merged' : '⚪ closed'} ${ago(pr.closedAt)}</span></li>`
+        )
+        .join('')}</ul>`
+    : ''
+  return grid + closedHtml
+}
+
+function numButton(number) {
+  return `<button class="num" data-copy="${number}" title="Copy PR number">#${number}</button>`
+}
+
+function renderGhost(card, closed) {
+  const label = closed ? (closed.merged ? 'Merged' : 'Closed') : 'Closed'
+  return `<article class="card ghost">
+    <div class="card-head">${numButton(card.number)}<a class="title" href="${esc(card.url)}" target="_blank" rel="noopener">${esc(card.title)}</a></div>
+    <p class="headline">${label} — moves to Recently closed on reload</p>
+  </article>`
+}
+
+function itemIcon(item) {
+  if (item.state === 'done') return '✅'
+  if (item.state === 'wait') return '⏳'
+  if (item.state === 'na') return '➖'
+  if (item.tag === 'red') return '❌'
+  if (item.tag === 'green') return '🚀'
+  return '👉'
+}
+
+function renderActions(card, actions = []) {
+  return actions
+    .map((action) => `<button class="btn" data-action='${esc(JSON.stringify({ ...action, number: card.number }))}'>${esc(action.label)}</button>`)
+    .join('')
+}
+
+function renderItem(card, item) {
+  const allLinks = item.links ?? []
+  // Keep the card face short; the testing panel lists every link.
+  const shown = allLinks.length > 3 ? allLinks.slice(0, 2) : allLinks
+  const more = allLinks.length - shown.length
+  const links =
+    shown.map((link) => `<a class="chip" href="${esc(link.url)}" target="_blank" rel="noopener">↗ ${esc(link.label)}</a>`).join('') +
+    (more ? `<button class="chip" data-toggle="${card.number}">+${more} more</button>` : '')
+  const link = item.link ? `<a class="small-link" href="${esc(item.link)}" target="_blank" rel="noopener">details ↗</a>` : ''
+  const detail = item.detail ? `<span class="small-link">${esc(item.detail)}</span>` : ''
+  return `<li class="${item.state}">${item.tag && item.state === 'todo' ? `<span class="tag ${item.tag}"></span>` : ''}
+    <span>${itemIcon(item)}</span><span class="label">${esc(item.label)}</span>${detail}${link}${renderActions(card, item.actions)}${links}</li>`
+}
+
+function renderCard(card) {
+  const todo = card.items.filter((item) => item.state === 'todo')
+  const wait = card.items.filter((item) => item.state === 'wait')
+  const done = card.items.filter((item) => item.state === 'done' || item.state === 'na')
+  const isOpen = expanded.has(card.number)
+  return `<article class="card ${card.colour}" data-card="${card.number}">
+    <div class="card-head">${numButton(card.number)}
+      <a class="title" href="${esc(card.url)}" target="_blank" rel="noopener">${esc(card.title)}</a></div>
+    <p class="headline">${esc(card.headline)}${card.autoLabeled ? '<span class="badge">auto-added on stage</span>' : ''}${card.isDraft ? '<span class="badge">draft</span>' : ''}</p>
+    <ul class="items">${[...todo, ...wait].map((item) => renderItem(card, item)).join('')}</ul>
+    ${done.length ? `<div class="done-line">${done.map((item) => `${itemIcon(item)} ${esc(item.label)}`).join(' · ')}</div>` : ''}
+    <div class="links">
+      <button class="btn" data-toggle="${card.number}">${isOpen ? 'Hide testing ▴' : 'Testing ▾'}</button>
+      <button class="btn" data-side="${esc(card.url)}">Open PR in side window</button>
+    </div>
+    ${isOpen ? renderPanel(card) : ''}
+  </article>`
+}
+
+function renderPanel(card) {
+  const testing = card.testing
+  const ci = card.items.find((item) => item.key === 'ci')
+  const failing = ci?.failing ?? []
+  const steps = testing.steps ? `<pre class="steps">${esc(testing.steps)}</pre>` : '<p class="small-link">No testing section in the PR description.</p>'
+  const links = testing.links.map((link) => `<a class="chip" href="${esc(link.url)}" target="_blank" rel="noopener">↗ ${esc(link.label)}</a>`).join('')
+  const history = testing.history.length
+    ? `<ul class="history">${testing.history
+        .map((entry) => `<li>✅ <a href="${esc(entry.url)}" target="_blank" rel="noopener">${esc(entry.sha)}</a> · ${ago(entry.createdAt)} — ${esc(entry.firstLine.replace(/\*\*/g, ''))}</li>`)
+        .join('')}</ul>`
+    : '<p class="small-link">No testing comments yet.</p>'
+  const inferred = testing.inferredNeeded ? 'yes' : 'no'
+  return `<section class="panel">
+    <div>
+      <h3>Manual testing</h3>
+      <div class="row">
+        <label class="small-link">Needs testing
+          <select data-set-testing="${card.number}">
+            <option value="auto" ${!testing.override ? 'selected' : ''}>Auto (${inferred})</option>
+            <option value="needed" ${testing.override === 'needed' ? 'selected' : ''}>Yes</option>
+            <option value="notNeeded" ${testing.override === 'notNeeded' ? 'selected' : ''}>No</option>
+          </select></label>
+        <label class="small-link">Test on
+          <select data-set-target="${card.number}">
+            <option value="auto" ${!testing.targetOverride ? 'selected' : ''}>Auto (${esc(testing.target ?? '…')})</option>
+            <option value="preview" ${testing.targetOverride === 'preview' ? 'selected' : ''}>Preview</option>
+            <option value="stage" ${testing.targetOverride === 'stage' ? 'selected' : ''}>Stage</option>
+          </select></label>
+        ${testing.needed && !testing.tested ? `<button class="btn" data-mark-tested="${card.number}" data-sha="${esc(card.fullHeadSha)}">Mark tested at ${esc(card.headSha)}</button>` : ''}
+        ${testing.tested ? `<button class="btn" data-unmark-tested="${card.number}">Clear my tested tick</button>` : ''}
+      </div>
+    </div>
+    <div><h3>Steps from the PR description</h3>${steps}</div>
+    <div><h3>Test links</h3><div class="row">${links || '<span class="small-link">Not ready yet</span>'}</div></div>
+    <div class="row">
+      <button class="btn primary" data-copy-comment="${card.number}">📋 Copy test comment</button>
+      <button class="btn" data-side="${esc(card.url)}#issue-comment-box">Open PR to comment</button>
+    </div>
+    <div><h3>Past testing comments</h3>${history}</div>
+    ${failing.length || card.warnings.length ? `<div><h3>Checks</h3><div class="failing">${failing
+      .map((check) => `<div>❌ <a href="${esc(check.url)}" target="_blank" rel="noopener">${esc(check.name)}</a> — <span class="hint">${md(check.hint)}</span> ${renderActions(card, check.actions)}</div>`)
+      .join('')}${card.warnings.map((check) => `<div>⚠️ <a href="${esc(check.url)}" target="_blank" rel="noopener">${esc(check.name)}</a> — ${esc(check.hint)}</div>`).join('')}</div></div>` : ''}
+  </section>`
+}
+
+function renderReview() {
+  if (!state.review.length) return '<p class="empty">Nothing to review.</p>'
+  return `<ul class="review-list">${state.review
+    .map(
+      (pr) => `<li>${numButton(pr.number)}<span class="review-status r${pr.rank}">${esc(pr.status)}</span>
+        <a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.title)}</a>
+        ${pr.links.map((link) => `<a class="chip" href="${esc(link.url)}" target="_blank" rel="noopener">↗ ${esc(link.label)}</a>`).join('')}
+        <span class="who">${esc(pr.author)}${pr.isDraft ? ' · draft' : ''}</span></li>`
+    )
+    .join('')}</ul>`
+}
+
+// ---------- interactions ----------
+
+function openSide(url) {
+  const width = Math.round(screen.availWidth / 2)
+  const side = window.open(url, 'pr-dashboard-side', `popup=yes,left=${width},top=0,width=${width},height=${screen.availHeight}`)
+  side?.focus()
+}
+
+async function act(payload, button) {
+  if (button) button.disabled = true
+  try {
+    const next = await runAction(payload)
+    lastJson = ''
+    acceptState(next)
+  } catch (error) {
+    alert(`Failed: ${error.message}`)
+    if (button) button.disabled = false
+  }
+}
+
+function describeAction(action) {
+  switch (action.type) {
+    case 'add-stage-label': return `Add the "on stage" label to #${action.number}?`
+    case 'assign-me': return `Assign yourself to #${action.number}?`
+    case 'rerun': return `Re-run failed jobs on #${action.number}?`
+    case 'request-review': return `Request review from ${action.reviewers.join(', ')} on #${action.number}?`
+    default: return `Run ${action.type} on #${action.number}?`
+  }
+}
+
+async function copy(text, el) {
+  await navigator.clipboard.writeText(text)
+  if (!el) return
+  el.classList.add('copied')
+  setTimeout(() => el.classList.remove('copied'), 1200)
+}
+
+document.querySelector('.tabs').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-tab]')
+  if (!button) return
+  tab = button.dataset.tab
+  render()
+})
+
+app.addEventListener('click', async (event) => {
+  const target = event.target
+  const copyButton = target.closest('[data-copy]')
+  if (copyButton) return copy(copyButton.dataset.copy, copyButton)
+
+  const actionButton = target.closest('[data-action]')
+  if (actionButton) {
+    const action = JSON.parse(actionButton.dataset.action)
+    if (action.type === 'request-review' && !action.reviewers?.length) {
+      let remembered = ''
+      try { remembered = localStorage.getItem('reviewer') ?? '' } catch {}
+      const who = prompt(`GitHub username to request review from on #${action.number}:`, remembered)
+      if (!who) return
+      try { localStorage.setItem('reviewer', who.trim()) } catch {}
+      action.reviewers = who.split(',').map((name) => name.trim()).filter(Boolean)
+    }
+    if (!confirm(describeAction(action))) return
+    return act(action, actionButton)
+  }
+
+  const side = target.closest('[data-side]')
+  if (side) return openSide(side.dataset.side)
+
+  const toggle = target.closest('[data-toggle]')
+  if (toggle) {
+    const number = Number(toggle.dataset.toggle)
+    expanded.has(number) ? expanded.delete(number) : expanded.add(number)
+    return render()
+  }
+
+  const commentButton = target.closest('[data-copy-comment]')
+  if (commentButton) {
+    const card = state.mine.find((c) => c.number === Number(commentButton.dataset.copyComment))
+    await copy(card.testing.commentDraft)
+    commentButton.textContent = '📋 Copied — paste it on the PR'
+    setTimeout(() => (commentButton.textContent = '📋 Copy test comment'), 2000)
+    return
+  }
+
+  const mark = target.closest('[data-mark-tested]')
+  if (mark) return act({ type: 'set-testing', number: Number(mark.dataset.markTested), value: 'tested', sha: mark.dataset.sha }, mark)
+  const unmark = target.closest('[data-unmark-tested]')
+  if (unmark) return act({ type: 'set-testing', number: Number(unmark.dataset.unmarkTested), value: 'untested' }, unmark)
+
+  // Anywhere else on a card body toggles the testing panel; links and controls keep their own behaviour.
+  if (target.closest('a, button, select, .panel')) return
+  const card = target.closest('[data-card]')
+  if (card) {
+    const number = Number(card.dataset.card)
+    expanded.has(number) ? expanded.delete(number) : expanded.add(number)
+    render()
+  }
+})
+
+app.addEventListener('change', (event) => {
+  const select = event.target
+  if (select.dataset.setTesting) act({ type: 'set-testing', number: Number(select.dataset.setTesting), value: select.value })
+  if (select.dataset.setTarget) act({ type: 'set-target', number: Number(select.dataset.setTarget), value: select.value })
+})
+
+// ---------- token setup ----------
+
+function showTokenForm(message = '') {
+  clearTimeout(timer)
+  document.getElementById('sign-out').hidden = true
+  statusEl.textContent = ''
+  app.innerHTML = `<form class="token-form" id="token-form">
+    <h2>Connect to GitHub</h2>
+    <p>This page reads your PRs straight from GitHub. Paste a token with <code>repo</code> scope.
+      It is saved in this browser only and sent only to api.github.com.</p>
+    <p>Quickest: run <code>gh auth token</code> in a terminal and paste the output. Or
+      <a href="https://github.com/settings/tokens/new?scopes=repo&description=PR%20Dashboard" target="_blank" rel="noopener">create a classic token with repo scope</a>.</p>
+    <label for="token-input">GitHub token</label>
+    <input id="token-input" type="password" autocomplete="off" spellcheck="false" placeholder="gho_… or ghp_…" required>
+    ${message ? `<p class="error">${esc(message)}</p>` : ''}
+    <button class="btn primary" type="submit">Save and load my PRs</button>
+  </form>`
+}
+
+app.addEventListener('submit', (event) => {
+  if (event.target.id !== 'token-form') return
+  event.preventDefault()
+  setToken(document.getElementById('token-input').value.trim())
+  start()
+})
+
+document.getElementById('sign-out').addEventListener('click', () => {
+  if (!confirm('Forget the GitHub token in this browser?')) return
+  setToken(null)
+  showTokenForm()
+})
+
+function start() {
+  if (!getToken()) return showTokenForm()
+  document.getElementById('sign-out').hidden = false
+  app.innerHTML = '<p class="empty">Loading your PRs…</p>'
+  poll(true)
+}
+
+start()
+</script>
+</body>
+</html>
