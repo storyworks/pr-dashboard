@@ -13,6 +13,8 @@ const STAGE_URLS = {
   nexus: 'https://nexus-stage.jesusfilm.org'
 }
 const DEFAULT_STAGE_URL = STAGE_URLS['journeys-admin']
+// The apps worth clicking through when testing by hand.
+const TEST_APPS = ['journeys-admin', 'journeys']
 
 const IGNORED_CHECKS = /^(CodeRabbit|license\/cla|Infracost|collect-event)$/
 const WARNING_CHECKS = /^codecov\//
@@ -178,8 +180,8 @@ async function evaluateStageDeploy(pr, ctx, projects) {
 }
 
 function stageLinks(projects) {
-  const links = projects.filter((project) => STAGE_URLS[project]).map((project) => ({ label: `${project} (stage)`, url: STAGE_URLS[project] }))
-  if (links.length === 0) links.push({ label: 'journeys-admin (stage)', url: DEFAULT_STAGE_URL })
+  const links = TEST_APPS.filter((app) => projects.includes(app)).map((app) => ({ label: app, url: STAGE_URLS[app] }))
+  if (links.length === 0) links.push({ label: 'journeys-admin', url: DEFAULT_STAGE_URL })
   return links
 }
 
@@ -299,7 +301,21 @@ function evaluateReview(pr) {
   const requested = pr.reviewRequests.nodes.map((node) => node.requestedReviewer?.login ?? node.requestedReviewer?.name).filter(Boolean)
   const reviews = pr.latestOpinionatedReviews.nodes
   const unresolved = pr.reviewThreads.nodes.filter((thread) => !thread.isResolved).length
-  const threadNote = unresolved ? ` · ${unresolved} unresolved thread${unresolved === 1 ? '' : 's'}` : ''
+  const items = reviewStatus(pr, requested, reviews)
+  // Unresolved threads are their own to-do, whatever the review state.
+  if (unresolved) {
+    items.push({
+      key: 'threads',
+      state: 'todo',
+      label: `Resolve ${unresolved} review thread${unresolved === 1 ? '' : 's'}`,
+      short: 'Resolve threads',
+      link: `${pr.url}/files`
+    })
+  }
+  return items
+}
+
+function reviewStatus(pr, requested, reviews) {
   const items = []
 
   if (requested.length === 0 && reviews.length === 0) {
@@ -312,20 +328,20 @@ function evaluateReview(pr) {
 
   const approvers = reviews.filter((review) => review.state === 'APPROVED').map((review) => review.author.login)
   if (pr.reviewDecision === 'APPROVED' || (!pr.reviewDecision && approvers.length > 0)) {
-    items.push({ key: 'approval', state: 'done', label: `Approved by ${approvers.join(', ') || 'reviewer'}${threadNote}` })
+    items.push({ key: 'approval', state: 'done', label: `Approved by ${approvers.join(', ') || 'reviewer'}` })
     return items
   }
   if (pr.reviewDecision === 'CHANGES_REQUESTED') {
     const changers = reviews.filter((review) => review.state === 'CHANGES_REQUESTED').map((review) => review.author.login)
     const allReRequested = changers.every((login) => requested.includes(login))
     if (allReRequested) {
-      items.push({ key: 'approval', state: 'wait', label: `Waiting for review from ${changers.join(', ')}${threadNote}` })
+      items.push({ key: 'approval', state: 'wait', label: `Waiting for review from ${changers.join(', ')}` })
     } else {
       items.push({
         key: 'approval',
         state: 'todo',
         tag: 'purple',
-        label: `Address feedback from ${changers.join(', ')}${threadNote}`,
+        label: `Address feedback from ${changers.join(', ')}`,
         short: 'Address feedback',
         detail: 'Push fixes, then re-request review',
         actions: [{ type: 'request-review', label: 'Re-request review', reviewers: changers }]
@@ -333,7 +349,7 @@ function evaluateReview(pr) {
     }
     return items
   }
-  items.push({ key: 'approval', state: 'wait', label: `Waiting for review from ${requested.join(', ') || reviewerNames.join(', ')}${threadNote}` })
+  items.push({ key: 'approval', state: 'wait', label: `Waiting for review from ${requested.join(', ') || reviewerNames.join(', ')}` })
   return items
 }
 
@@ -384,7 +400,12 @@ export async function evaluatePr(pr, ctx) {
   const { previews, determined } = evaluatePreviews(pr, checks)
   const projects = projectsFromFiles(pr.files.nodes.map((file) => file.path))
   const target = override.target ?? (previews.length ? 'preview' : determined ? 'stage' : null)
-  let testLinks = previews.filter((preview) => preview.state === 'ready').map((preview) => ({ label: `${preview.app} preview`, url: preview.url }))
+  const readyPreviews = previews.filter((preview) => preview.state === 'ready')
+  const journeysPreviews = readyPreviews.filter((preview) => TEST_APPS.includes(preview.app))
+  // Only the journeys apps, unless the PR has no journeys preview at all.
+  let testLinks = (journeysPreviews.length ? journeysPreviews : readyPreviews)
+    .sort((a, b) => TEST_APPS.indexOf(a.app) - TEST_APPS.indexOf(b.app))
+    .map((preview) => ({ label: preview.app, url: preview.url }))
   let autoLabeled = Boolean(ctx.store.autoLabeled[pr.number])
 
   if (!needed) {

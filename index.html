@@ -19,6 +19,7 @@
   --brick: #bc4749;
   --go: var(--lime);
   --go-border: var(--leaf);
+  --sage: #9caf88;
   --merge-glow: rgba(56, 102, 65, 0.6);
   --wait: var(--sun);
   --wait-border: #d6b62c;
@@ -93,11 +94,11 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 }
 .card.go { background: var(--go); border-color: var(--go-border); }
 .card.wait { background: var(--wait); border-color: var(--wait-border); }
-.card.merge { background: var(--go); border: 2px solid var(--forest); padding: 11px 13px; animation: pulse 2s ease-in-out infinite; }
+.card.merge { background: var(--sage); border: 2px solid var(--forest); padding: 11px 13px; animation: pulse 2s ease-in-out infinite; }
 /* Fixed-height face so cards line up; the testing panel opens below it. */
-.face { height: 210px; display: flex; flex-direction: column; }
+.face { height: 230px; display: flex; flex-direction: column; }
 /* Extra content scrolls inside the card; the fade shows there is more. */
-.face-body { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; padding-bottom: 8px;
+.face-body { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; padding: 8px 0;
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 16px), transparent); }
 .face .title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -123,14 +124,20 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 .badge { font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--code); color: var(--muted); margin-left: 6px; font-weight: 500; }
 
 ul.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-ul.items li { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+ul.items li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 3px 6px; border-radius: 8px; }
+/* Every remaining to-do is highlighted; waits stay plain and muted. */
+ul.items li.todo { background: #ffffff8c; font-weight: 600; }
 ul.items li.wait { color: var(--muted); }
-ul.items li .label { flex: 1 1 180px; min-width: 0; }
+ul.items .text { display: grid; gap: 1px; }
+ul.items .text .small-link { font-weight: 400; }
+ul.items .act { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 220px; }
+ul.done-list { list-style: none; margin: 6px 0 0; padding: 0 6px; color: var(--muted); font-size: 12px; display: grid; gap: 1px; }
+.badges { margin: 6px 0 0; }
+.badges .badge { margin: 0 6px 0 0; }
 .tag { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; align-self: center; }
 .tag.red { background: var(--tag-red); } .tag.blue { background: var(--tag-blue); }
 .tag.purple { background: var(--tag-purple); } .tag.grey { background: var(--tag-grey); }
 .tag.green { background: var(--tag-green); }
-.done-line { margin-top: 6px; color: var(--muted); font-size: 12px; }
 
 .links { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .chip, .btn {
@@ -308,8 +315,10 @@ function renderItem(card, item) {
     (more ? `<button class="chip" data-toggle="${card.number}">+${more} more</button>` : '')
   const link = item.link ? `<a class="small-link" href="${esc(item.link)}" target="_blank" rel="noopener">details ↗</a>` : ''
   const detail = item.detail ? `<span class="small-link">${esc(item.detail)}</span>` : ''
-  return `<li class="${item.state}">${item.tag && item.state === 'todo' ? `<span class="tag ${item.tag}"></span>` : ''}
-    <span>${itemIcon(item)}</span><span class="label">${esc(item.label)}</span>${detail}${link}${renderActions(card, item.actions)}${links}</li>`
+  const act = renderActions(card, item.actions) + links
+  return `<li class="${item.state}"><span>${itemIcon(item)}</span>
+    <span class="text"><span>${esc(item.label)} ${link}</span>${detail}</span>
+    <span class="act">${act}</span></li>`
 }
 
 function renderCard(card) {
@@ -322,9 +331,9 @@ function renderCard(card) {
     <div class="card-head">${numButton(card.number)}
       <a class="title" href="${esc(card.url)}" target="_blank" rel="noopener">${esc(card.title)}</a></div>
     <div class="face-body">
-    <p class="headline">${esc(card.headline)}${card.autoLabeled ? '<span class="badge">auto-added on stage</span>' : ''}${card.isDraft ? '<span class="badge">draft</span>' : ''}</p>
+    ${card.autoLabeled || card.isDraft ? `<p class="badges">${card.autoLabeled ? '<span class="badge">auto-added on stage</span>' : ''}${card.isDraft ? '<span class="badge">draft</span>' : ''}</p>` : ''}
     <ul class="items">${[...todo, ...wait].map((item) => renderItem(card, item)).join('')}</ul>
-    ${done.length ? `<div class="done-line">${done.map((item) => `${itemIcon(item)} ${esc(item.label)}`).join(' · ')}</div>` : ''}
+    ${done.length ? `<ul class="done-list">${done.map((item) => `<li>${itemIcon(item)} ${esc(item.label)}</li>`).join('')}</ul>` : ''}
     </div>
     <div class="links">
       <button class="btn" data-toggle="${card.number}">${isOpen ? 'Hide testing ▴' : 'Testing ▾'}</button>
