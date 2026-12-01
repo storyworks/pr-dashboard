@@ -205,6 +205,10 @@ export async function fetchClosedPrs(login) {
   return closedCache.data
 }
 
+export function invalidateClosed() {
+  closedCache = {}
+}
+
 export function invalidatePr(number) {
   detailCache.delete(number)
 }

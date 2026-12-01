@@ -1,6 +1,6 @@
 // What used to be the local server: builds the dashboard state and runs actions, all in the browser.
 import { graphql, restWrite, REPO_SLUG } from './github.js'
-import { fetchLight, fetchDetails, fetchStageRuns, fetchReviewPrs, fetchClosedPrs, invalidatePr } from './data.js'
+import { fetchLight, fetchDetails, fetchStageRuns, fetchReviewPrs, fetchClosedPrs, invalidateClosed, invalidatePr } from './data.js'
 import { evaluatePr, evaluateReviewPr, isBusy } from './evaluate.js'
 
 const STORE_KEY = 'pr-dashboard:store'
@@ -27,6 +27,7 @@ let login = null
 let lastState = null
 let lastBuiltAt = 0
 let inFlight = null
+let lastOpen = new Set()
 
 async function autoLabel(number) {
   if (store.autoLabeled[number]) return false
@@ -40,6 +41,10 @@ async function autoLabel(number) {
 async function buildState({ reviewTabOpen = false } = {}) {
   const light = await fetchLight(login ?? '@me')
   login = light.login
+  // A PR just left the open list: fetch Recently closed now, so the page knows straight away if it merged.
+  const openNow = new Set(light.prs.map((pr) => pr.number))
+  if ([...lastOpen].some((number) => !openNow.has(number))) invalidateClosed()
+  lastOpen = openNow
   const details = await fetchDetails(light.prs, isBusy)
   const ctx = {
     login,

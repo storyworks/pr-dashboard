@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PR Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: #f4f3ef;
@@ -80,33 +83,85 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; align-items: start; }
 @media (max-width: 480px) { main { padding: 12px 16px; } .grid { grid-template-columns: 1fr; } }
 
+/* ---------- scrolls: parchment between two rolled rods (after the Magia scroll) ---------- */
 .card {
-  border-radius: 14px; padding: 20px 22px;
-  border: none; background: var(--surface);
-  transition: background 0.3s;
-}
-/* Palette cards keep dark text in both themes, so the colours read the same everywhere. */
-.card.go, .card.wait, .card.merge {
-  --text: #1d1f23; --muted: rgba(29, 31, 35, 0.7); --border: rgba(29, 31, 35, 0.18);
-  --button: #ffffff8c; --button-hover: #ffffffd9; --code: #00000014;
+  --rod: 22px;
+  position: relative; padding: 0 8px; background: none; border: none;
+  /* Parchment keeps dark ink in both themes. */
+  --text: #2b2116; --muted: rgba(43, 33, 22, 0.68); --border: rgba(43, 33, 22, 0.2);
+  --button: #fff8e88c; --button-hover: #fff8e8e6; --code: #3b2a1414;
   --tag-red: var(--brick); --tag-green: var(--forest);
   color: var(--text);
 }
-.card.go { background: var(--go); }
-.card.wait { background: var(--wait); }
-.card.merge { background: var(--sage); animation: pulse 2s ease-in-out infinite; }
+.card.go { --tint: var(--lime); }
+.card.wait { --tint: var(--sun); }
+.card.merge { --tint: var(--sage); }
+.paper {
+  position: relative; overflow: hidden; margin: calc(var(--rod) / -2) 0; padding: calc(var(--rod) / 2 + 16px) 22px;
+  /* Status colour dyed into the paper, then grain, stains and darkened edges on top. */
+  background-color: color-mix(in srgb, var(--tint, #e9dcbc) 34%, #f6ebd0);
+  background-image:
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(110, 70, 25, 0.38) 100%),
+    radial-gradient(circle at 18% 30%, rgba(140, 95, 40, 0.12), transparent 22%),
+    radial-gradient(circle at 82% 70%, rgba(140, 95, 40, 0.1), transparent 25%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.25 0 0 0 0 0.12 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  box-shadow: inset 0 0 18px rgba(90, 55, 20, 0.25);
+  interpolate-size: allow-keywords;
+}
+/* A rod is a tight roll of the same paper: light along the middle, dark at the top and bottom edges. */
+.rod {
+  position: relative; z-index: 2; height: var(--rod); margin: 0 -8px; border-radius: 10px / 50%;
+  background:
+    repeating-linear-gradient(to bottom, rgba(90, 60, 25, 0.1) 0 1px, transparent 1px 4px),
+    linear-gradient(to bottom, #5e4426 0%, #b79a6a 18%, #f6e9cc 42%, #e3cfa4 58%, #9b7c4f 82%, #4d371d 100%);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
+}
+.rod::before, .rod::after {
+  /* Rolled ends: a little spiral at each side. */
+  content: ""; position: absolute; top: 0; width: 10px; height: 100%; border-radius: 50%;
+  background: repeating-radial-gradient(circle at 50% 50%, #d8c194 0 1.5px, #8a6a3e 1.5px 3px);
+}
+.rod::before { left: -3px; } .rod::after { right: -3px; }
+.card.merge .paper { animation: pulse 2s ease-in-out infinite; }
+@keyframes spin { from { background-position: 0 -120px, 0 0; } }
+
+/* A closed PR rolls back up; a merged one is then stamped with the seal, before it joins Recently closed. */
+.card.rollup .paper { animation: rollup 1s cubic-bezier(.5, 0, .7, .4) both; animation-delay: var(--t, 0ms); }
+.card.rollup .rod.bottom { animation: spin 1s reverse both; animation-delay: var(--t, 0ms); }
+@keyframes rollup { from { height: auto; } to { height: 0; padding-top: 0; padding-bottom: 0; } }
+.card .seal { position: absolute; left: 50%; top: calc(var(--rod) / 2); z-index: 3; animation: stamp 0.55s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--t, 0ms) + 1s); }
+@keyframes stamp {
+  from { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(-40deg); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-12deg); }
+}
+
+/* Wax seal in the palette's brick red, with a ragged blob edge and an embossed tick. */
+.seal {
+  width: 54px; height: 54px; display: grid; place-items: center; transform: translate(-50%, -50%) rotate(-12deg);
+  font: italic 22px "IM Fell English", Georgia, serif; color: #f3c9c9; text-shadow: 0 -1px 0 #6e1f22, 0 1px 0 #e48a8c;
+}
+.seal::before {
+  content: ""; position: absolute; inset: -4px; z-index: -1; border-radius: 47% 53% 44% 56% / 55% 46% 54% 45%;
+  background: radial-gradient(circle at 35% 30%, #dc7476, var(--brick) 45%, #7a2427 100%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5), inset 0 0 0 6px rgba(120, 30, 33, 0.55), inset 0 0 0 8px rgba(230, 130, 132, 0.25);
+}
+@media (prefers-reduced-motion: reduce) {
+  .card.rollup .paper, .card.rollup .rod.bottom, .card .seal { animation: none; }
+  .card.merge .paper { animation: none; box-shadow: 0 0 10px 3px var(--merge-glow); }
+}
+.card-head .num, .title { font-family: "IM Fell English", Georgia, serif; }
+.card-head .num { font-weight: 400; font-size: 20px; }
+.card-head .title { font-weight: 400; font-size: 17px; line-height: 1.3; }
 /* Fixed-height face so cards line up; the testing panel opens below it. */
 /* Every card face is as tall as the tallest one (set by fitCards), so nothing scrolls. */
 .face { min-height: var(--face-h, 0px); display: flex; flex-direction: column; }
 .face-body { flex: 1; padding: 8px 0; }
 .face .title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .face .links { flex: none; }
-.card.ghost { background: var(--ghost); opacity: 0.55; cursor: default; }
 @keyframes pulse {
   0%, 100% { box-shadow: 0 0 0 0 var(--merge-glow); }
   50% { box-shadow: 0 0 14px 4px var(--merge-glow); }
 }
-@media (prefers-reduced-motion: reduce) { .card.merge { animation: none; box-shadow: 0 0 10px 3px var(--merge-glow); } }
 
 .card-head { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .num {
@@ -196,6 +251,27 @@ select { font: inherit; font-size: 12px; background: var(--button); color: var(-
 .token-form input { font: 14px ui-monospace, monospace; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
 .token-form .error { color: var(--tag-red); }
 
+/* Recently closed: each PR rolled up; merged ones carry the seal. */
+.closed-list { gap: 10px !important; padding: 0 6px !important; }
+.closed-list li.rolled {
+  position: relative; min-height: 46px; padding: 4px 22px 4px 74px; border: none; border-radius: 12px / 50%; align-items: center;
+  color: #2b2116; --text: #2b2116; --muted: rgba(43, 33, 22, 0.7); --button: #fff8e88c; --button-hover: #fff8e8e6; --border: rgba(43, 33, 22, 0.2);
+  background:
+    repeating-linear-gradient(to bottom, rgba(90, 60, 25, 0.08) 0 1px, transparent 1px 5px),
+    linear-gradient(to bottom, #5e4426 0%, #b79a6a 14%, #f6e9cc 40%, #e9d6ad 60%, #a3845a 84%, #4d371d 100%);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
+}
+.closed-list li.rolled::before, .closed-list li.rolled::after {
+  content: ""; position: absolute; top: 0; width: 14px; height: 100%; border-radius: 50%;
+  background: repeating-radial-gradient(circle at 50% 50%, #d8c194 0 2px, #8a6a3e 2px 4px);
+}
+.closed-list li.rolled::before { left: -4px; } .closed-list li.rolled::after { right: -4px; }
+.closed-list li.rolled .title { font-family: "IM Fell English", Georgia, serif; font-weight: 400; font-size: 16px; }
+.closed-list li.rolled .num { font-family: "IM Fell English", Georgia, serif; font-size: 14px; }
+.closed-list li.rolled .seal { position: absolute; left: 38px; top: 50%; width: 36px; height: 36px; font-size: 15px; }
+.closed-list li.rolled.unmerged { opacity: 0.6; padding-left: 22px; }
+.closed-list li.rolled.arrive { animation: arrive 0.6s ease-out both; }
+@keyframes arrive { from { opacity: 0; transform: translateY(-14px); } }
 h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin: 28px 0 8px; }
 .closed-list, .review-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
 .closed-list li, .review-list li {
@@ -276,8 +352,23 @@ let lastJson = ''
 let tab = 'mine'
 let timer = null
 const expanded = new Set()
-// Every open PR seen since this page loaded: closed ones stay in place, faded, until reload.
+// Every open PR seen since this page loaded. When one closes it rolls up in place (and a merged
+// one is sealed), then moves to Recently closed.
 const seenOpen = new Map()
+// When each closed card started rolling up, and when it joined Recently closed, for the animations.
+const rollStart = new Map()
+const arrivedAt = new Map()
+const ROLLUP_MS = 2600
+let animationTimer = null
+// The animations are CSS; a re-render mid-animation picks up where it was by starting it in the past.
+function animationClock(map, number) {
+  if (!map.has(number)) map.set(number, Date.now())
+  return Date.now() - map.get(number)
+}
+function renderAgainIn(ms) {
+  clearTimeout(animationTimer)
+  animationTimer = setTimeout(render, ms)
+}
 
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 const md = (text) => esc(text).replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -363,19 +454,37 @@ window.addEventListener('resize', fitCards)
 function renderMine() {
   const openNumbers = new Set(state.mine.map((card) => card.number))
   const closedByNumber = new Map(state.closed.map((pr) => [pr.number, pr]))
-  const ghosts = [...seenOpen.values()].filter((card) => !openNumbers.has(card.number))
+  // A PR gone from the open list rolls up once we know how it closed, then leaves the grid.
+  const ghosts = []
+  let nextFrame = Infinity
+  for (const card of seenOpen.values()) {
+    if (openNumbers.has(card.number)) continue
+    const closed = closedByNumber.get(card.number)
+    if (closed && rollStart.has(card.number) && Date.now() - rollStart.get(card.number) >= ROLLUP_MS) {
+      seenOpen.delete(card.number)
+      arrivedAt.set(card.number, Date.now())
+      continue
+    }
+    ghosts.push(card)
+    if (closed) nextFrame = Math.min(nextFrame, ROLLUP_MS - animationClock(rollStart, card.number))
+  }
   const cards = [...state.mine, ...ghosts].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const ghostNumbers = new Set(ghosts.map((card) => card.number))
   const grid = cards.length
-    ? `<div class="grid">${cards.map((card) => (ghostNumbers.has(card.number) ? renderGhost(card, closedByNumber.get(card.number)) : renderCard(card))).join('')}</div>`
+    ? `<div class="grid">${cards
+        .map((card) => (ghostNumbers.has(card.number) ? renderGhost(card, closedByNumber.get(card.number)) : renderCard(card)))
+        .join('')}</div>`
     : '<p class="empty">No open PRs 🎉</p>'
+  if (nextFrame < Infinity) renderAgainIn(Math.max(50, nextFrame))
   const closed = state.closed.filter((pr) => !ghostNumbers.has(pr.number))
   const closedHtml = closed.length
     ? `<h2 class="section" id="closed-head">Recently closed (30 days)</h2><ul class="closed-list">${closed
-        .map(
-          (pr) => `<li>${numButton(pr.number)}<a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.title)}</a>
-            <span class="when">${pr.merged ? '🟣 merged' : '⚪ closed'} ${ago(pr.closedAt)}</span></li>`
-        )
+        .map((pr) => {
+          const arriving = arrivedAt.has(pr.number) && Date.now() - arrivedAt.get(pr.number) < 600
+          return `<li class="rolled${pr.merged ? '' : ' unmerged'}${arriving ? ' arrive' : ''}">${pr.merged ? '<span class="seal">✓</span>' : ''}
+            ${numButton(pr.number)}<a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.title)}</a>
+            <span class="when">${pr.merged ? 'merged' : 'closed'} ${ago(pr.closedAt)}</span></li>`
+        })
         .join('')}</ul>`
     : ''
   return grid + closedHtml
@@ -385,12 +494,14 @@ function numButton(number) {
   return `<button class="num" data-copy="${number}" title="Copy PR number">#${number}</button>`
 }
 
+// A PR that just closed. Until we know how, it stays as it was; then it rolls up, and a merged one is sealed.
 function renderGhost(card, closed) {
-  const label = closed ? (closed.merged ? 'Merged' : 'Closed') : 'Closed'
-  return `<article class="card ghost"><div class="face">
-    <div class="card-head">${numButton(card.number)}<a class="title" href="${esc(card.url)}" target="_blank" rel="noopener">${esc(card.title)}</a></div>
-    <p class="headline">${label} — moves to Recently closed on reload</p>
-  </div></article>`
+  if (!closed) return renderCard(card)
+  const elapsed = animationClock(rollStart, card.number)
+  // The whole card as it last looked, rolling up from its full height.
+  return renderCard(card)
+    .replace(`<article class="card ${card.colour}"`, `<article class="card ${card.colour} rollup" style="--t:${-elapsed}ms"`)
+    .replace(/<\/article>$/, `${closed.merged ? '<span class="seal">✓</span>' : ''}</article>`)
 }
 
 function itemIcon(item) {
@@ -451,6 +562,8 @@ function renderCard(card) {
   const wait = card.items.filter((item) => item.state === 'wait')
   const done = card.items.filter((item) => item.state === 'done' || item.state === 'na')
   return `<article class="card ${card.colour}" data-card="${card.number}">
+    <div class="rod top"></div>
+    <div class="paper">
     <div class="face">
     <div class="card-head">${numButton(card.number)}
       <a class="title" href="${esc(card.url)}" target="_blank" rel="noopener">${esc(card.title)}</a></div>
@@ -461,6 +574,8 @@ function renderCard(card) {
     </div>
     ${merge ? `<button class="merge-btn" data-action='${esc(JSON.stringify({ type: 'merge', number: card.number, sha: card.fullHeadSha, prId: card.prId, url: card.url }))}'>🚀 Merge it!</button>` : ''}
     </div>
+    </div>
+    <div class="rod bottom"></div>
   </article>`
 }
 
