@@ -30,7 +30,7 @@ query($n: Int!) {
       labels(first: 30) { nodes { name } }
       reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } ... on Team { name } } } }
       latestOpinionatedReviews(first: 20) { nodes { author { login } state submittedAt } }
-      reviewThreads(first: 100) { nodes { isResolved comments(last: 1) { nodes { url author { login } } } } }
+      reviewThreads(first: 100) { nodes { isResolved first: comments(first: 1) { nodes { url author { login } body } } last: comments(last: 1) { nodes { url author { login } body } } } }
       files(first: 100) { totalCount nodes { path } }
       timelineItems(last: 40, itemTypes: [LABELED_EVENT]) { nodes { ... on LabeledEvent { createdAt label { name } } } }
       comments(last: 80) { nodes { author { login } body url createdAt } }

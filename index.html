@@ -162,7 +162,7 @@ ul.done-list { list-style: none; margin: 0 0 6px; padding: 0 6px; color: var(--m
   display: inline-flex; align-items: center; gap: 4px;
   font: 12px system-ui, sans-serif; padding: 3px 9px; border-radius: 999px;
   border: 1px solid var(--border); background: var(--button); color: var(--text);
-  text-decoration: none; cursor: pointer;
+  text-decoration: none; cursor: pointer; white-space: nowrap;
 }
 .chip:hover, .btn:hover { background: var(--button-hover); }
 .btn.primary { border-color: var(--tag-blue); }
@@ -170,6 +170,8 @@ ul.done-list { list-style: none; margin: 0 0 6px; padding: 0 6px; color: var(--m
 .small-link { font-size: 12px; color: var(--muted); }
 
 .panel { margin: 4px 0 4px; cursor: default; display: grid; gap: 10px; }
+.threads { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.threads li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
 .panel h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 4px; }
 .steps { white-space: pre-wrap; background: var(--code); padding: 8px; border-radius: 8px; font-size: 12.5px; max-height: 260px; overflow: auto; margin: 0; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -397,35 +399,56 @@ function renderActions(card, actions = []) {
     .join('')
 }
 
-function renderItem(card, item, isOpen) {
+// Rows that open in place: testing (the testing panel) and review threads (one line per thread).
+function panelFor(card, item) {
+  if (item.key === 'testing') return renderPanel(card)
+  if (item.threads?.length) return renderThreads(item.threads)
+  return null
+}
+
+function toggleAttrs(card, item) {
+  return ` data-toggle="${card.number}:${esc(item.key)}"`
+}
+
+function renderThreads(threads) {
+  return `<div class="panel"><ul class="threads">${threads
+    .map(
+      (thread) => `<li><span><b>${esc(thread.author)}:</b> ${esc(thread.summary || 'No text')}</span>
+        <a class="chip" href="${esc(thread.url)}" target="_blank" rel="noopener">${esc(thread.label)} ↗</a></li>`
+    )
+    .join('')}</ul></div>`
+}
+
+function renderItem(card, item) {
   const links = (item.links ?? []).map((link) => `<a class="chip" href="${esc(link.url)}" target="_blank" rel="noopener">${esc(link.label)} ↗</a>`).join('')
-  const isTesting = item.key === 'testing'
+  const isToggle = panelFor(card, item) !== null
+  const isOpen = expanded.has(`${card.number}:${item.key}`)
   const link = item.link ? `<a class="small-link" href="${esc(item.link)}" target="_blank" rel="noopener">details ↗</a>` : ''
   const detail = item.detail ? `<span class="small-link">${esc(item.detail)}</span>` : ''
   const act = renderActions(card, item.actions) + links
-  return `<li class="${item.state}${isTesting ? ' toggle' : ''}"${isTesting ? ` data-toggle="${card.number}"` : ''}><span>${itemIcon(item)}</span>
+  return `<li class="${item.state}${isToggle ? ' toggle' : ''}"${isToggle ? toggleAttrs(card, item) : ''}><span>${itemIcon(item)}</span>
     <span class="text"><span>${esc(item.label)} ${link}</span>${detail}</span>
-    <span class="act">${act}</span>${isTesting && isOpen ? renderPanel(card) : ''}</li>`
+    <span class="act">${act}</span>${isToggle && isOpen ? panelFor(card, item) : ''}</li>`
 }
 
-function renderDone(card, item, isOpen) {
+function renderDone(card, item) {
   if (item.key !== 'testing') return `<li>${itemIcon(item)} ${esc(item.label)}</li>`
-  return `<li class="toggle" data-toggle="${card.number}">${itemIcon(item)} ${esc(item.label)}${isOpen ? renderPanel(card) : ''}</li>`
+  const isOpen = expanded.has(`${card.number}:${item.key}`)
+  return `<li class="toggle"${toggleAttrs(card, item)}>${itemIcon(item)} ${esc(item.label)}${isOpen ? renderPanel(card) : ''}</li>`
 }
 
 function renderCard(card) {
   const todo = card.items.filter((item) => item.state === 'todo')
   const wait = card.items.filter((item) => item.state === 'wait')
   const done = card.items.filter((item) => item.state === 'done' || item.state === 'na')
-  const isOpen = expanded.has(card.number)
   return `<article class="card ${card.colour}" data-card="${card.number}">
     <div class="face">
     <div class="card-head">${numButton(card.number)}
       <a class="title" href="${esc(card.url)}" target="_blank" rel="noopener">${esc(card.title)}</a></div>
     <div class="face-body">
     ${card.autoLabeled || card.isDraft ? `<p class="badges">${card.autoLabeled ? '<span class="badge">auto-added on stage</span>' : ''}${card.isDraft ? '<span class="badge">draft</span>' : ''}</p>` : ''}
-    ${done.length ? `<ul class="done-list">${done.map((item) => renderDone(card, item, isOpen)).join('')}</ul>` : ''}
-    <ul class="items">${[...todo, ...wait].map((item) => renderItem(card, item, isOpen)).join('')}</ul>
+    ${done.length ? `<ul class="done-list">${done.map((item) => renderDone(card, item)).join('')}</ul>` : ''}
+    <ul class="items">${[...todo, ...wait].map((item) => renderItem(card, item)).join('')}</ul>
     </div>
     </div>
   </article>`
@@ -573,8 +596,8 @@ app.addEventListener('click', async (event) => {
   // A link or button inside the testing row keeps its own behaviour.
   const control = target.closest('a, button, select')
   if (toggle && (!control || control === toggle) && !target.closest('.panel')) {
-    const number = Number(toggle.dataset.toggle)
-    expanded.has(number) ? expanded.delete(number) : expanded.add(number)
+    const key = toggle.dataset.toggle
+    expanded.has(key) ? expanded.delete(key) : expanded.add(key)
     return render()
   }
 

@@ -305,9 +305,20 @@ function evaluateReview(pr, login) {
   const items = reviewStatus(pr, requested, reviews)
   // Unresolved threads split by who spoke last: someone else (your move) or you (waiting on them).
   const unresolved = pr.reviewThreads.nodes.filter((thread) => !thread.isResolved)
-  const lastComment = (thread) => thread.comments.nodes[0]
+  const lastComment = (thread) => thread.last.nodes[0]
   const threadLinks = (threads) =>
     threads.map((thread, index) => ({ label: String(index + 1), url: lastComment(thread)?.url ?? `${pr.url}/files` }))
+  // One line per thread for the expanded row: who to answer (or who you're waiting on) and what it's about.
+  const threadLines = (threads, from) =>
+    threads.map((thread, index) => {
+      const comment = from(thread)
+      return {
+        label: String(index + 1),
+        author: comment?.author?.login ?? 'someone',
+        summary: summarise(comment?.body) || summarise(thread.first.nodes[0]?.body),
+        url: lastComment(thread)?.url ?? `${pr.url}/files`
+      }
+    })
   const toReply = unresolved.filter((thread) => lastComment(thread)?.author?.login !== login)
   const waiting = unresolved.filter((thread) => lastComment(thread)?.author?.login === login)
   const plural = (n) => (n === 1 ? '' : 's')
@@ -315,13 +326,17 @@ function evaluateReview(pr, login) {
   // that is the to-do; once none do, the to-do is asking for review again.
   const reRequest = items.findIndex((item) => item.key === 'approval' && item.state === 'todo')
   if (reRequest !== -1 && toReply.length) items.splice(reRequest, 1)
+  if (pr.reviewThreads.nodes.length && !unresolved.length) {
+    items.push({ key: 'threads', state: 'done', label: 'All threads resolved' })
+  }
   if (toReply.length) {
     items.push({
       key: 'threads',
       state: 'todo',
       label: `Respond to ${toReply.length} review thread${plural(toReply.length)}`,
       short: 'Respond to threads',
-      links: threadLinks(toReply)
+      links: threadLinks(toReply),
+      threads: threadLines(toReply, lastComment)
     })
   }
   if (waiting.length) {
@@ -329,10 +344,37 @@ function evaluateReview(pr, login) {
       key: 'threads-waiting',
       state: 'wait',
       label: `Waiting on a reply in ${waiting.length} thread${plural(waiting.length)}`,
-      links: threadLinks(waiting)
+      links: threadLinks(waiting),
+      threads: threadLines(waiting, (thread) => thread.first.nodes[0])
     })
   }
   return items
+}
+
+// First sentence of a comment, with markdown, HTML, code and bot boilerplate stripped.
+export function summarise(body = '') {
+  const text = (body ?? '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<details>[\s\S]*?<\/details>/gi, '')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/<[^>]+>/g, '')
+  const line = text
+    .split('\n')
+    .map((raw) => raw.trim())
+    .filter((raw) => raw && !raw.startsWith('>') && !raw.startsWith('|'))
+    // Bot severity tags like "Minor · Correctness" or "_⚠️ Potential issue_ | _Major_".
+    .filter((raw) => !/ · /.test(raw) && !/^_[^_]+_(\s*\|\s*_[^_]+_)*$/.test(raw))
+    .map((raw) => raw.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#]+/g, '').replace(/^[-+] /, '').trim())
+    .find((clean) => clean.length > 2)
+  if (!line) return ''
+  // Reviewer prefixes like "Medium: [Spec]" or "Nit: Style —" say how serious, not what about.
+  const topic = line
+    .replace(/^(critical|high|medium|low|minor|major|nit|nitpick|blocker|suggestion|question)\b\s*[:\-—–]?\s*/i, '')
+    .replace(/^(\[[^\]]+\]|[A-Za-z]+ [—–-])\s*/, '')
+  const rest = topic || line
+  const first = rest.match(/^.*?[.!?]["”’')]*(?=\s|$)/)?.[0] ?? rest
+  const sentence = first.charAt(0).toUpperCase() + first.slice(1)
+  return sentence.length > 160 ? `${sentence.slice(0, 157).trimEnd()}…` : sentence
 }
 
 function reviewStatus(pr, requested, reviews) {
