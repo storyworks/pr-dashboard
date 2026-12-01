@@ -299,21 +299,33 @@ function buildCommentDraft(pr, steps, where) {
 
 // ---------- reviews ----------
 
-function evaluateReview(pr) {
+function evaluateReview(pr, login) {
   const requested = pr.reviewRequests.nodes.map((node) => node.requestedReviewer?.login ?? node.requestedReviewer?.name).filter(Boolean)
   const reviews = pr.latestOpinionatedReviews.nodes
-  const unresolvedThreads = pr.reviewThreads.nodes.filter((thread) => !thread.isResolved)
-  const unresolved = unresolvedThreads.length
   const items = reviewStatus(pr, requested, reviews)
-  // Unresolved threads are their own to-do, whatever the review state.
-  if (unresolved) {
+  // Unresolved threads split by who spoke last: someone else (your move) or you (waiting on them).
+  const unresolved = pr.reviewThreads.nodes.filter((thread) => !thread.isResolved)
+  const lastComment = (thread) => thread.comments.nodes[0]
+  const threadLinks = (threads) =>
+    threads.map((thread, index) => ({ label: String(index + 1), url: lastComment(thread)?.url ?? `${pr.url}/files` }))
+  const toReply = unresolved.filter((thread) => lastComment(thread)?.author?.login !== login)
+  const waiting = unresolved.filter((thread) => lastComment(thread)?.author?.login === login)
+  const plural = (n) => (n === 1 ? '' : 's')
+  if (toReply.length) {
     items.push({
       key: 'threads',
       state: 'todo',
-      label: `Resolve ${unresolved} review thread${unresolved === 1 ? '' : 's'}`,
-      short: 'Resolve threads',
-      // One link per thread, straight to its first comment.
-      links: unresolvedThreads.map((thread, index) => ({ label: String(index + 1), url: thread.comments.nodes[0]?.url ?? `${pr.url}/files` }))
+      label: `Respond to ${toReply.length} review thread${plural(toReply.length)}`,
+      short: 'Respond to threads',
+      links: threadLinks(toReply)
+    })
+  }
+  if (waiting.length) {
+    items.push({
+      key: 'threads-waiting',
+      state: 'wait',
+      label: `Waiting on a reply in ${waiting.length} thread${plural(waiting.length)}`,
+      links: threadLinks(waiting)
     })
   }
   return items
@@ -389,7 +401,7 @@ export async function evaluatePr(pr, ctx) {
   else if (pr.mergeable === 'UNKNOWN') items.push({ key: 'conflicts', state: 'wait', label: 'Checking for conflicts' })
   else items.push({ key: 'conflicts', state: 'done', label: 'No conflicts with main' })
 
-  items.push(...evaluateReview(pr))
+  items.push(...evaluateReview(pr, ctx.login))
 
   // Manual testing
   const relevantFiles = pr.files.nodes.map((file) => file.path).filter(needsTestingFile)

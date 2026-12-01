@@ -291,9 +291,14 @@ function render() {
     button.textContent = `${button.dataset.tab === 'mine' ? 'My PRs' : 'To review'} (${count})`
     button.classList.toggle('active', button.dataset.tab === tab)
   })
-  app.innerHTML = tab === 'mine' ? renderMine() : renderReview()
+  // Only touch the page when something changed, so a refresh never swallows a click.
+  const html = tab === 'mine' ? renderMine() : renderReview()
+  if (html === lastHtml) return
+  lastHtml = html
+  app.innerHTML = html
   fitCards()
 }
+let lastHtml = ''
 
 // Make every card face as tall as the tallest one, so the grid stays even and nothing scrolls.
 function fitCards() {
@@ -523,6 +528,7 @@ function showTokenForm(message = '') {
   clearTimeout(timer)
   document.getElementById('sign-out').hidden = true
   statusEl.textContent = ''
+  lastHtml = ''
   app.innerHTML = `<form class="token-form" id="token-form">
     <h2>Connect to GitHub</h2>
     <p>This page reads your PRs straight from GitHub. Paste a token with <code>repo</code> scope.
@@ -552,6 +558,7 @@ document.getElementById('sign-out').addEventListener('click', () => {
 function start() {
   if (!getToken()) return showTokenForm()
   document.getElementById('sign-out').hidden = false
+  lastHtml = ''
   app.innerHTML = '<p class="empty">Loading your PRs…</p>'
   poll(true)
 }
