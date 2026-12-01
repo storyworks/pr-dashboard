@@ -90,7 +90,7 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 
 /* ---------- scrolls: parchment between two rolled rods (after the Magia scroll) ---------- */
 .card {
-  --rod: 22px;
+  --rod: 32px;
   position: relative; padding: 0 8px; background: none; border: none;
   /* Parchment keeps dark ink in both themes. */
   --text: #2b2116; --muted: rgba(43, 33, 22, 0.68); --border: rgba(43, 33, 22, 0.2);
@@ -100,21 +100,22 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 }
 .paper {
   position: relative; overflow: hidden; margin: calc(var(--rod) / -2) 0; padding: calc(var(--rod) / 2 + 16px) 22px;
-  /* Aged paper photo, turned upright, stretched to the card's width like the Magia scroll. */
-  background: #e8d6ad url("paper.jpg") center top / 100% auto repeat-y;
+  /* Aged paper photo, turned upright and fitted to the card, so its stained edges frame it. */
+  background: #e8d6ad url("paper.jpg") center / 100% 100% no-repeat;
   box-shadow: inset 0 0 18px rgba(90, 55, 20, 0.25);
   interpolate-size: allow-keywords;
 }
 /* A rod is a tight roll of the same paper: light along the middle, dark at the top and bottom edges. */
 .rod {
-  position: relative; z-index: 2; height: var(--rod); margin: 0 -8px; border-radius: 10px / 50%;
+  position: relative; z-index: 2; height: var(--rod); margin: 0 -8px; border-radius: 6px;
+  /* As in Magia: the paper photo rolled into a cylinder, lit from above (a highlight, then shadow underneath). */
   background:
-    repeating-linear-gradient(to bottom, rgba(90, 60, 25, 0.1) 0 1px, transparent 1px 4px),
-    linear-gradient(to bottom, #5e4426 0%, #b79a6a 18%, #f6e9cc 42%, #e3cfa4 58%, #9b7c4f 82%, #4d371d 100%);
+    linear-gradient(to bottom, rgba(255, 255, 255, 0) 8%, rgba(255, 255, 255, 0.6) 24%, rgba(255, 255, 255, 0.6) 30%, rgba(184, 184, 184, 0) 42%, rgba(0, 0, 0, 0.6) 72%, rgba(0, 0, 0, 0.5) 86%, rgba(0, 0, 0, 0.15) 100%),
+    #e8d6ad url("paper.jpg") 0 0 / 100% auto repeat-y;
   box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
 }
 .card.merge .paper { animation: pulse 2s ease-in-out infinite; }
-@keyframes spin { from { background-position: 0 -120px, 0 0; } }
+@keyframes spin { from { background-position: 0 0, 0 -240px; } }
 
 /* A closed PR rolls back up; a merged one is then stamped with the seal, before it joins Recently entrusted. */
 .card.rollup .paper { animation: rollup 1s cubic-bezier(.5, 0, .7, .4) both; animation-delay: var(--t, 0ms); }
@@ -261,13 +262,15 @@ select { font: inherit; font-size: 12px; background: var(--button); color: var(-
 /* Recently entrusted: each PR rolled up; merged ones carry the seal. */
 .closed-list { gap: 14px !important; padding: 0 6px !important; }
 .closed-list li.rolled {
-  position: relative; min-height: 46px; padding: 4px 22px 4px 80px; border: none; border-radius: 12px / 50%; align-items: center;
+  position: relative; min-height: 46px; padding: 4px 22px 4px 80px; border: none; border-radius: 6px; align-items: center;
   color: #2b2116; --text: #2b2116; --muted: rgba(43, 33, 22, 0.7); --button: #fff8e88c; --button-hover: #fff8e8e6; --border: rgba(43, 33, 22, 0.2);
   background:
-    repeating-linear-gradient(to bottom, rgba(90, 60, 25, 0.08) 0 1px, transparent 1px 5px),
-    linear-gradient(to bottom, #5e4426 0%, #b79a6a 14%, #f6e9cc 40%, #e9d6ad 60%, #a3845a 84%, #4d371d 100%);
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.25) 0%, rgba(255, 255, 255, 0.55) 18%, rgba(255, 255, 255, 0.35) 45%, rgba(184, 184, 184, 0) 60%, rgba(0, 0, 0, 0.35) 85%, rgba(0, 0, 0, 0.5) 100%),
+    #e8d6ad url("paper.jpg") 0 0 / 100% auto repeat-y;
   box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
 }
+.closed-list li.rolled .title, .closed-list li.rolled .when { text-shadow: 0 1px 0 rgba(255, 245, 220, 0.6); }
+.closed-list li.rolled .when { color: #3d2e1c; }
 .closed-list li.rolled .title { font-family: "IM Fell English", Georgia, serif; font-weight: 400; font-size: 16px; }
 .closed-list li.rolled .num { font-family: "IM Fell English", Georgia, serif; font-size: 14px; }
 .closed-list li.rolled .seal { position: absolute; left: 40px; top: 50%; width: 44px; height: 44px; font-size: 18px; }
