@@ -311,10 +311,11 @@ function evaluateReview(pr, login) {
   const toReply = unresolved.filter((thread) => lastComment(thread)?.author?.login !== login)
   const waiting = unresolved.filter((thread) => lastComment(thread)?.author?.login === login)
   const plural = (n) => (n === 1 ? '' : 's')
-  // When a reviewer asked for changes, their threads are that feedback: link them from that row.
-  const feedback = items.find((item) => item.key === 'approval' && item.state === 'todo')
-  if (feedback && toReply.length) feedback.links = threadLinks(toReply)
-  else if (toReply.length) {
+  // Changes were requested and not re-requested yet. While threads still need your reply,
+  // that is the to-do; once none do, the to-do is asking for review again.
+  const reRequest = items.findIndex((item) => item.key === 'approval' && item.state === 'todo')
+  if (reRequest !== -1 && toReply.length) items.splice(reRequest, 1)
+  if (toReply.length) {
     items.push({
       key: 'threads',
       state: 'todo',
@@ -360,8 +361,8 @@ function reviewStatus(pr, requested, reviews) {
         key: 'approval',
         state: 'todo',
         tag: 'purple',
-        label: `Address feedback from ${changers.join(', ')}`,
-        short: 'Address feedback',
+        label: `Re-request review from ${changers.join(', ')}`,
+        short: 'Re-request review',
         actions: [{ type: 'request-review', label: 'Re-request review', reviewers: changers }]
       })
     }
