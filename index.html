@@ -109,12 +109,21 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 }
 /* A rod is a tight roll of the same paper: light along the middle, dark at the top and bottom edges. */
 .rod {
-  position: relative; z-index: 2; height: var(--rod); margin: 0 -8px; border-radius: 6px;
-  /* As in Magia: the paper photo rolled into a cylinder, lit from above (a highlight, then shadow underneath). */
-  background:
-    linear-gradient(to bottom, rgba(255, 255, 255, 0) 8%, rgba(255, 255, 255, 0.6) 24%, rgba(255, 255, 255, 0.6) 30%, rgba(184, 184, 184, 0) 42%, rgba(0, 0, 0, 0.6) 72%, rgba(0, 0, 0, 0.5) 86%, rgba(0, 0, 0, 0.15) 100%),
-    #e8d6ad url("paper.jpg") 0 0 / 100% auto repeat-y;
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
+  position: relative; z-index: 2; height: var(--rod); margin: 0 -8px; border-radius: 0.3em;
+  /* Magia's rods: the paper photo rolled into a cylinder, with its two shading gradients. */
+  background: var(--shade), #e8d6ad url("paper.jpg") 0 0 / 100% auto repeat-y;
+}
+/* Top rod: Magia's top shadow is 1.5× the rod's height, so its dark band falls on the rod's lower edge
+   and the rest spills onto the paper underneath. */
+.rod.top {
+  --shade: linear-gradient(to bottom, rgba(255, 255, 255, 0) 22%, rgba(255, 255, 255, 0.6) 40%, rgba(255, 255, 255, 0.6) 45%, rgba(184, 184, 184, 0) 60%, rgba(0, 0, 0, 0.7) 99%);
+}
+.rod.top::after {
+  content: ""; position: absolute; left: 8px; right: 8px; top: 100%; height: 50%; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), rgba(0, 0, 0, 0.57) 40%, rgba(0, 0, 0, 0) 100%);
+}
+.rod.bottom {
+  --shade: linear-gradient(to bottom, rgba(255, 255, 255, 0) 6%, rgba(255, 255, 255, 0.6) 22%, rgba(255, 255, 255, 0.57) 25%, rgba(214, 214, 214, 0.45) 37%, rgba(170, 170, 170, 0) 50%, rgba(0, 0, 0, 0.7) 100%);
 }
 .card.merge .paper { animation: pulse 2s ease-in-out infinite; }
 @keyframes spin { from { background-position: 0 0, 0 -240px; } }
@@ -122,13 +131,14 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 /* A closed PR rolls back up; a merged one is then stamped with the seal, before it joins Recently entrusted. */
 .card.rollup .paper { animation: rollup 1s cubic-bezier(.5, 0, .7, .4) both; animation-delay: var(--t, 0ms); }
 .card.rollup .rod.bottom { animation: spin 1s reverse both; animation-delay: var(--t, 0ms); }
-@keyframes rollup { from { height: auto; } to { height: 0; padding-top: 0; padding-bottom: 0; } }
-@keyframes unrollpaper { from { height: 0; padding-top: 0; padding-bottom: 0; } to { height: auto; } }
+@keyframes rollup { from { height: auto; } to { height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; } }
+@keyframes unrollpaper { from { height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; } to { height: auto; } }
 
 /* Clicking a rod rolls the card up or opens it again. Rolled up, the number and title sit on the roll. */
 .card[data-card] .rod { cursor: pointer; }
 .card[data-card] .rod:hover { filter: brightness(1.05); }
-.card.rolled .paper { height: 0; padding-top: 0; padding-bottom: 0; }
+/* Rolled up, the two rods sit one on top of the other. */
+.card.rolled .paper { height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; }
 .card.rolled.rollup .paper, .card.rolled.rollup .rod.bottom { animation: none; }
 .card.rolling-up .paper { animation: rollup 0.8s cubic-bezier(.5, 0, .7, .4) both; animation-delay: var(--t, 0ms); }
 .card.unrolling .paper { animation: unrollpaper 0.8s cubic-bezier(.3, .7, .3, 1) both; animation-delay: var(--t, 0ms); }
@@ -139,7 +149,7 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 }
 .rod-label span:last-child { overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .card.rolling-up .paper, .card.unrolling .paper, .card.rolling-up .rod.bottom, .card.unrolling .rod.bottom { animation: none; } }
-.card .seal { position: absolute; left: 50%; top: calc(var(--rod) / 2); z-index: 3; animation: stamp 0.55s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--t, 0ms) + 1s); }
+.card .seal { position: absolute; left: 50%; top: var(--rod); z-index: 3; animation: stamp 0.55s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--t, 0ms) + 1s); }
 @keyframes stamp {
   from { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(-40deg); }
   to { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(-12deg); }
