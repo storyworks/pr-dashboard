@@ -373,7 +373,13 @@ export function summarise(body = '') {
     .replace(/^(\[[^\]]+\]|[A-Za-z]+ [—–-])\s*/, '')
   const rest = topic || line
   const first = rest.match(/^.*?[.!?]["”’')]*(?=\s|$)/)?.[0] ?? rest
-  const sentence = first.charAt(0).toUpperCase() + first.slice(1)
+  // Telegraphic: "This fixes the hostname" → "Fixes hostname". Leaves `code` and quotes alone.
+  const terse = first
+    .replace(/^(this|it|that) (?=[a-z]+s\b)/i, '')
+    .split(/(“[^”]*”|"[^"]*"|`[^`]*`)/)
+    .map((part, index) => (index % 2 ? part : part.replace(/(^|[\s(])(the|a|an) (?=[A-Za-z])/gi, '$1')))
+    .join('')
+  const sentence = terse.charAt(0).toUpperCase() + terse.slice(1)
   return sentence.length > 160 ? `${sentence.slice(0, 157).trimEnd()}…` : sentence
 }
 
