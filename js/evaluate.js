@@ -311,7 +311,10 @@ function evaluateReview(pr, login) {
   const toReply = unresolved.filter((thread) => lastComment(thread)?.author?.login !== login)
   const waiting = unresolved.filter((thread) => lastComment(thread)?.author?.login === login)
   const plural = (n) => (n === 1 ? '' : 's')
-  if (toReply.length) {
+  // When a reviewer asked for changes, their threads are that feedback: link them from that row.
+  const feedback = items.find((item) => item.key === 'approval' && item.state === 'todo')
+  if (feedback && toReply.length) feedback.links = threadLinks(toReply)
+  else if (toReply.length) {
     items.push({
       key: 'threads',
       state: 'todo',
@@ -359,7 +362,6 @@ function reviewStatus(pr, requested, reviews) {
         tag: 'purple',
         label: `Address feedback from ${changers.join(', ')}`,
         short: 'Address feedback',
-        detail: 'Push fixes, then re-request review',
         actions: [{ type: 'request-review', label: 'Re-request review', reviewers: changers }]
       })
     }

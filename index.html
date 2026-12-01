@@ -463,11 +463,38 @@ function describeAction(action) {
 }
 
 async function copy(text, el) {
-  await navigator.clipboard.writeText(text)
+  // Some embedded browsers block the clipboard API; fall back to the old copy command.
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    const area = document.createElement('textarea')
+    area.value = text
+    area.setAttribute('readonly', '')
+    area.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
+    document.body.append(area)
+    area.select()
+    const copied = document.execCommand('copy')
+    area.remove()
+    if (!copied) {
+      prompt('Copy this:', text)
+      return
+    }
+  }
   if (!el) return
   el.classList.add('copied')
   setTimeout(() => el.classList.remove('copied'), 1200)
 }
+
+// Some embedded browsers ignore target="_blank". Open the tab ourselves, and if that's
+// blocked too, follow the link in this tab rather than doing nothing.
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('a[target="_blank"]')
+  if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
+  event.preventDefault()
+  const opened = window.open(link.href, '_blank')
+  if (opened) opened.opener = null
+  else window.location.href = link.href
+})
 
 document.querySelector('.tabs').addEventListener('click', (event) => {
   const button = event.target.closest('button[data-tab]')
