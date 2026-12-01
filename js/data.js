@@ -4,7 +4,6 @@ import { graphql, rest, REPO_SLUG } from './github.js'
 
 const LIGHT_QUERY = `
 query($mine: String!) {
-  rateLimit { remaining resetAt }
   viewer { login }
   repository(owner: "JesusFilm", name: "core") {
     ref(qualifiedName: "refs/heads/stage") { target { oid } }
@@ -13,7 +12,10 @@ query($mine: String!) {
     nodes {
       ... on PullRequest {
         number updatedAt headRefOid isDraft mergeable reviewDecision
-        commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+        reviewThreads(first: 100) { nodes { isResolved } }
+        commits(last: 1) { nodes { commit { statusCheckRollup { state
+          contexts(first: 100) { nodes { ... on CheckRun { name status conclusion } ... on StatusContext { context state } } }
+        } } } }
       }
     }
   }
@@ -84,19 +86,23 @@ let stageRunsCache = { fetchedAt: 0, stageSha: null, runs: [] }
 let reviewCache = { fetchedAt: 0, data: null }
 let closedCache = { fetchedAt: 0, data: null }
 
-const DETAIL_MAX_AGE_MS = 60_000
-const DETAIL_BUSY_AGE_MS = 15_000
+// The fingerprint catches every visible change, so the age refresh is only a safety net.
+const DETAIL_MAX_AGE_MS = 5 * 60_000
+const DETAIL_BUSY_AGE_MS = 5 * 60_000
 
+// Changes whenever anything shown on the card could change: a push, any single check (so a
+// preview link appears the moment its deploy finishes), a review, or a thread being resolved.
 function fingerprint(light) {
-  const rollup = light.commits?.nodes?.[0]?.commit?.statusCheckRollup?.state ?? 'NONE'
-  return [light.updatedAt, light.headRefOid, rollup, light.mergeable, light.reviewDecision, light.isDraft].join('|')
+  const rollup = light.commits?.nodes?.[0]?.commit?.statusCheckRollup
+  const checks = (rollup?.contexts?.nodes ?? []).map((check) => `${check.name ?? check.context}:${check.status ?? ''}:${check.conclusion ?? check.state ?? ''}`).sort().join(',')
+  const threads = (light.reviewThreads?.nodes ?? []).filter((thread) => !thread.isResolved).length
+  return [light.updatedAt, light.headRefOid, rollup?.state ?? 'NONE', checks, threads, light.mergeable, light.reviewDecision, light.isDraft].join('|')
 }
 
 export async function fetchLight(login) {
   const data = await graphql(LIGHT_QUERY, { mine: `repo:${REPO_SLUG} is:pr is:open author:${login}` })
   return {
     login: data.viewer.login,
-    rateLimit: data.rateLimit,
     stageSha: data.repository.ref?.target?.oid ?? null,
     prs: data.search.nodes.filter((node) => node.number)
   }
@@ -140,7 +146,8 @@ export async function compare(base, head) {
 export async function fetchStageRuns(stageSha) {
   const now = Date.now()
   const anyRunning = stageRunsCache.runs.some((run) => run.status !== 'completed')
-  const maxAge = anyRunning ? 10_000 : 30_000
+  // Every poll while a stage deploy is running, so "ready to test on stage" shows straight away.
+  const maxAge = anyRunning ? 0 : 30_000
   if (stageRunsCache.stageSha === stageSha && now - stageRunsCache.fetchedAt < maxAge) return stageRunsCache.runs
   const data = await rest(`repos/${REPO_SLUG}/actions/runs?branch=stage&event=push&per_page=30`)
   const runs = data.workflow_runs.map((run) => ({
@@ -158,7 +165,7 @@ export async function fetchStageRuns(stageSha) {
 
 export async function fetchCheckRuns(sha) {
   const cached = checkRunCache.get(sha)
-  if (cached && (cached.complete || Date.now() - cached.fetchedAt < 15_000)) return cached.runs
+  if (cached && (cached.complete || Date.now() - cached.fetchedAt < 4_000)) return cached.runs
   const data = await rest(`repos/${REPO_SLUG}/commits/${sha}/check-runs?per_page=100`)
   const runs = data.check_runs.map((run) => ({
     name: run.name,
@@ -171,8 +178,10 @@ export async function fetchCheckRuns(sha) {
   return runs
 }
 
-export async function fetchReviewPrs(login) {
-  if (reviewCache.data && Date.now() - reviewCache.fetchedAt < 30_000) return reviewCache.data
+// Every poll while the To review tab is open; otherwise just often enough to keep its count fresh.
+export async function fetchReviewPrs(login, tabOpen = false) {
+  const maxAge = tabOpen ? 0 : 60_000
+  if (reviewCache.data && Date.now() - reviewCache.fetchedAt < maxAge) return reviewCache.data
   const base = `repo:${REPO_SLUG} is:pr is:open -author:${login}`
   const data = await graphql(REVIEW_QUERY, {
     requested: `${base} review-requested:${login}`,

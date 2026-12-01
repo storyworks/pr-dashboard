@@ -207,7 +207,7 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
 
 <script type="module">
 import { getState, runAction } from './js/backend.js'
-import { AuthError, getToken, setToken } from './js/github.js'
+import { AuthError, getRateLimits, getToken, setToken } from './js/github.js'
 
 const app = document.getElementById('app')
 const statusEl = document.getElementById('status')
@@ -248,19 +248,25 @@ const ago = (iso) => {
 async function poll(force = false) {
   clearTimeout(timer)
   if (document.hidden || !getToken()) return
+  const startedAt = Date.now()
   try {
-    acceptState(await getState(force))
+    acceptState(await getState(force, { reviewTabOpen: tab === 'review' }))
   } catch (error) {
     if (error instanceof AuthError) return showTokenForm(error.message)
     statusEl.innerHTML = `<span class="error">${esc(error.message)}</span>`
   }
-  if (!document.hidden) timer = setTimeout(poll, pollMs)
+  // Count the interval from when this refresh started, so 5s really means every 5s.
+  if (!document.hidden) timer = setTimeout(poll, Math.max(0, pollMs - (Date.now() - startedAt)))
 }
 
 function acceptState(next) {
   state = next
   for (const card of next.mine) seenOpen.set(card.number, card)
-  statusEl.textContent = `Updated ${new Date(next.fetchedAt).toLocaleTimeString()} · API ${next.rateLimit.remaining} left`
+  // Only mention the GitHub allowance once less than a third of it is left this hour.
+  const low = Object.entries(getRateLimits())
+    .filter(([, limit]) => limit.limit && limit.remaining < limit.limit / 3)
+    .map(([name, limit]) => `${name === 'graphql' ? 'GitHub API' : `GitHub ${name} API`}: ${limit.remaining} of ${limit.limit} left this hour`)
+  statusEl.textContent = [`Updated ${new Date(next.fetchedAt).toLocaleTimeString()}`, ...low].join(' · ')
   const json = JSON.stringify([next.mine, next.review, next.closed])
   if (json === lastJson) return
   lastJson = json
@@ -460,6 +466,7 @@ document.querySelector('.tabs').addEventListener('click', (event) => {
   if (!button) return
   tab = button.dataset.tab
   render()
+  poll(true)
 })
 
 app.addEventListener('click', async (event) => {

@@ -28,6 +28,12 @@ export function setToken(token) {
 
 let memoryToken = null
 
+// Latest allowance GitHub reported, per kind of request (graphql, core, ...).
+const rateLimits = {}
+export function getRateLimits() {
+  return rateLimits
+}
+
 async function request(method, path, body) {
   const token = memoryToken ?? getToken()
   if (!token) throw new AuthError('No GitHub token')
@@ -42,6 +48,10 @@ async function request(method, path, body) {
     },
     body: body ? JSON.stringify(body) : undefined
   })
+  const resource = res.headers.get('x-ratelimit-resource')
+  if (resource) {
+    rateLimits[resource] = { remaining: Number(res.headers.get('x-ratelimit-remaining')), limit: Number(res.headers.get('x-ratelimit-limit')) }
+  }
   if (res.status === 401) throw new AuthError('GitHub rejected the token')
   const text = await res.text()
   const data = text ? JSON.parse(text) : null

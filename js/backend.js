@@ -37,7 +37,7 @@ async function autoLabel(number) {
   return true
 }
 
-async function buildState() {
+async function buildState({ reviewTabOpen = false } = {}) {
   const light = await fetchLight(login ?? '@me')
   login = light.login
   const details = await fetchDetails(light.prs, isBusy)
@@ -50,20 +50,20 @@ async function buildState() {
   }
   const [mine, reviewPrs, closed] = await Promise.all([
     Promise.all(details.map((pr) => evaluatePr(pr, ctx))),
-    fetchReviewPrs(login),
+    fetchReviewPrs(login, reviewTabOpen),
     fetchClosedPrs(login)
   ])
   mine.sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const review = reviewPrs
     .map((pr) => evaluateReviewPr(pr, login))
     .sort((a, b) => a.rank - b.rank || b.createdAt.localeCompare(a.createdAt))
-  return { login, fetchedAt: new Date().toISOString(), rateLimit: light.rateLimit, mine, review, closed }
+  return { login, fetchedAt: new Date().toISOString(), mine, review, closed }
 }
 
-export async function getState(force = false) {
-  if (!force && lastState && Date.now() - lastBuiltAt < 3000) return lastState
+export async function getState(force = false, options = {}) {
+  if (!force && lastState && Date.now() - lastBuiltAt < 1000) return lastState
   if (!inFlight) {
-    inFlight = buildState()
+    inFlight = buildState(options)
       .then((state) => {
         lastState = state
         lastBuiltAt = Date.now()
