@@ -103,7 +103,8 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
   /* Aged paper photo, turned upright and sized to a closed card (fitCards sets --face-h), so its stained
      edges frame it. The size is fixed, as in Magia: rolling or opening a panel reveals more paper instead
      of stretching it. */
-  background: #e8d6ad url("paper.jpg") center top / 100% calc(var(--face-h, 300px) + var(--rod) + 32px) repeat-y;
+  /* paper-tile.jpg is the photo with a flipped copy underneath, so repeats meet edge to edge. */
+  background: #e8d6ad url("paper-tile.jpg") center top / 100% calc(2 * (var(--face-h, 300px) + var(--rod) + 32px)) repeat-y;
   box-shadow: inset 0 0 18px rgba(90, 55, 20, 0.25);
   interpolate-size: allow-keywords;
 }
@@ -131,23 +132,22 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 /* A closed PR rolls back up; a merged one is then stamped with the seal, before it joins Recently entrusted. */
 .card.rollup .paper { animation: rollup 1s cubic-bezier(.5, 0, .7, .4) both; animation-delay: var(--t, 0ms); }
 .card.rollup .rod.bottom { animation: spin 1s reverse both; animation-delay: var(--t, 0ms); }
-@keyframes rollup { from { height: auto; } to { height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; } }
-@keyframes unrollpaper { from { height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; } to { height: auto; } }
+/* Closes from the bottom only, so nothing on the paper moves: it ends at just its top padding, which the
+   rods' overlap cancels out, leaving the two rods stacked. */
+@keyframes rollup { to { height: calc(var(--rod) / 2 + 16px); padding-bottom: 0; } }
+/* Rolling up by hand stops at the number and title (fitCards sets --head-h); only a merge rolls it all the way. */
+@keyframes rollhead { to { height: var(--rolled-h); } }
+@keyframes unrollpaper { from { height: var(--rolled-h); } to { height: auto; } }
 
 /* Clicking a rod rolls the card up or opens it again. Rolled up, the number and title sit on the roll. */
 .card[data-card] .rod { cursor: pointer; }
 .card[data-card] .rod:hover { filter: brightness(1.05); }
-/* Rolled up, the two rods sit one on top of the other. */
-.card.rolled .paper { height: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; }
-.card.rolled.rollup .paper, .card.rolled.rollup .rod.bottom { animation: none; }
-.card.rolling-up .paper { animation: rollup 0.8s cubic-bezier(.5, 0, .7, .4) both; animation-delay: var(--t, 0ms); }
+.card { --rolled-h: calc(var(--head-h, 60px) + var(--rod) + 22px); }
+.card.rolled .paper { height: var(--rolled-h); }
+/* A merge rolls the rest of the way: the two rods end up one on top of the other. */
+.card.rolling-up .paper { animation: rollhead 0.8s cubic-bezier(.5, 0, .7, .4) both; animation-delay: var(--t, 0ms); }
 .card.unrolling .paper { animation: unrollpaper 0.8s cubic-bezier(.3, .7, .3, 1) both; animation-delay: var(--t, 0ms); }
 .card.rolling-up .rod.bottom, .card.unrolling .rod.bottom { animation: spin 0.8s both; animation-delay: var(--t, 0ms); }
-.rod-label {
-  position: absolute; inset: 0 18px; display: flex; align-items: center; gap: 8px; overflow: hidden;
-  font: 15px/1 "IM Fell English", Georgia, serif; color: #2b2116; white-space: nowrap;
-}
-.rod-label span:last-child { overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .card.rolling-up .paper, .card.unrolling .paper, .card.rolling-up .rod.bottom, .card.unrolling .rod.bottom { animation: none; } }
 .card .seal { position: absolute; left: 50%; top: var(--rod); z-index: 3; animation: stamp 0.55s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--t, 0ms) + 1s); }
 @keyframes stamp {
@@ -464,6 +464,10 @@ function fitCards() {
   const closedFaces = [...app.querySelectorAll('.face')].filter((face) => !face.querySelector('.panel'))
   const tallest = Math.max(0, ...closedFaces.map((face) => face.offsetHeight))
   app.style.setProperty('--face-h', `${tallest}px`)
+  for (const card of app.querySelectorAll('.card')) {
+    const head = card.querySelector('.card-head')
+    if (head) card.style.setProperty('--head-h', `${head.offsetHeight}px`)
+  }
   // Keep Recently entrusted just below the first screenful, even with only a few cards.
   const minTop = window.innerHeight
   const closedHead = document.getElementById('closed-head')
@@ -590,7 +594,6 @@ function renderCard(card) {
   const moving = sinceToggle < TOGGLE_MS ? (rolled ? ' rolling-up' : ' unrolling') : rolled ? ' rolled' : ''
   if (sinceToggle < TOGGLE_MS) renderAgainIn(TOGGLE_MS - sinceToggle)
   const style = sinceToggle < TOGGLE_MS ? ` style="--t:${-sinceToggle}ms"` : ''
-  const label = rolled && sinceToggle >= TOGGLE_MS ? `<span class="rod-label"><span>#${card.number}</span><span>${esc(card.title)}</span></span>` : ''
   return `<article class="card ${card.colour}${moving}" data-card="${card.number}"${style}>
     <div class="rod top" title="${rolled ? 'Unroll' : 'Roll up'}"></div>
     <div class="paper">
@@ -605,7 +608,7 @@ function renderCard(card) {
     ${merge ? `<button class="merge-btn" data-action='${esc(JSON.stringify({ type: 'merge', number: card.number, sha: card.fullHeadSha, prId: card.prId, url: card.url }))}'>🚀 Merge it!</button>` : ''}
     </div>
     </div>
-    <div class="rod bottom" title="${rolled ? 'Unroll' : 'Roll up'}">${label}</div>
+    <div class="rod bottom" title="${rolled ? 'Unroll' : 'Roll up'}"></div>
   </article>`
 }
 
