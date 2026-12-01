@@ -120,6 +120,22 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 .card.rollup .paper { animation: rollup 1s cubic-bezier(.5, 0, .7, .4) both; animation-delay: var(--t, 0ms); }
 .card.rollup .rod.bottom { animation: spin 1s reverse both; animation-delay: var(--t, 0ms); }
 @keyframes rollup { from { height: auto; } to { height: 0; padding-top: 0; padding-bottom: 0; } }
+@keyframes unrollpaper { from { height: 0; padding-top: 0; padding-bottom: 0; } to { height: auto; } }
+
+/* Clicking a rod rolls the card up or opens it again. Rolled up, the number and title sit on the roll. */
+.card[data-card] .rod { cursor: pointer; }
+.card[data-card] .rod:hover { filter: brightness(1.05); }
+.card.rolled .paper { height: 0; padding-top: 0; padding-bottom: 0; }
+.card.rolled.rollup .paper, .card.rolled.rollup .rod.bottom { animation: none; }
+.card.rolling-up .paper { animation: rollup 0.8s cubic-bezier(.5, 0, .7, .4) both; animation-delay: var(--t, 0ms); }
+.card.unrolling .paper { animation: unrollpaper 0.8s cubic-bezier(.3, .7, .3, 1) both; animation-delay: var(--t, 0ms); }
+.card.rolling-up .rod.bottom, .card.unrolling .rod.bottom { animation: spin 0.8s both; animation-delay: var(--t, 0ms); }
+.rod-label {
+  position: absolute; inset: 0 18px; display: flex; align-items: center; gap: 8px; overflow: hidden;
+  font: 15px/1 "IM Fell English", Georgia, serif; color: #2b2116; white-space: nowrap;
+}
+.rod-label span:last-child { overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { .card.rolling-up .paper, .card.unrolling .paper, .card.rolling-up .rod.bottom, .card.unrolling .rod.bottom { animation: none; } }
 .card .seal { position: absolute; left: 50%; top: calc(var(--rod) / 2); z-index: 3; animation: stamp 0.55s cubic-bezier(.2, 1.4, .4, 1) both; animation-delay: calc(var(--t, 0ms) + 1s); }
 @keyframes stamp {
   from { opacity: 0; transform: translate(-50%, -50%) scale(2.4) rotate(-40deg); }
@@ -344,6 +360,12 @@ const expanded = new Set()
 const seenOpen = new Map()
 // When each closed card started rolling up, and when it joined Recently entrusted, for the animations.
 const rollStart = new Map()
+// Cards you rolled up by clicking a rod, kept across reloads, and when each was last clicked.
+const ROLLED_KEY = 'pr-dashboard:rolled'
+let rolledUp = new Set()
+try { rolledUp = new Set(JSON.parse(localStorage.getItem(ROLLED_KEY) ?? '[]')) } catch {}
+const toggledAt = new Map()
+const TOGGLE_MS = 800
 const arrivedAt = new Map()
 const ROLLUP_MS = 2600
 let animationTimer = null
@@ -487,7 +509,7 @@ function renderGhost(card, closed) {
   const elapsed = animationClock(rollStart, card.number)
   // The whole card as it last looked, rolling up from its full height.
   return renderCard(card)
-    .replace(`<article class="card ${card.colour}"`, `<article class="card ${card.colour} rollup" style="--t:${-elapsed}ms"`)
+    .replace(`<article class="card ${card.colour}`, `<article style="--t:${-elapsed}ms" class="card ${card.colour} rollup`)
     .replace(/<\/article>$/, `${closed.merged ? '<span class="seal">✓</span>' : ''}</article>`)
 }
 
@@ -548,8 +570,14 @@ function renderCard(card) {
   const todo = card.items.filter((item) => item.state === 'todo' && item !== merge)
   const wait = card.items.filter((item) => item.state === 'wait')
   const done = card.items.filter((item) => item.state === 'done' || item.state === 'na')
-  return `<article class="card ${card.colour}" data-card="${card.number}">
-    <div class="rod top"></div>
+  const rolled = rolledUp.has(card.number)
+  const sinceToggle = Date.now() - (toggledAt.get(card.number) ?? -Infinity)
+  const moving = sinceToggle < TOGGLE_MS ? (rolled ? ' rolling-up' : ' unrolling') : rolled ? ' rolled' : ''
+  if (sinceToggle < TOGGLE_MS) renderAgainIn(TOGGLE_MS - sinceToggle)
+  const style = sinceToggle < TOGGLE_MS ? ` style="--t:${-sinceToggle}ms"` : ''
+  const label = rolled && sinceToggle >= TOGGLE_MS ? `<span class="rod-label"><span>#${card.number}</span><span>${esc(card.title)}</span></span>` : ''
+  return `<article class="card ${card.colour}${moving}" data-card="${card.number}"${style}>
+    <div class="rod top" title="${rolled ? 'Unroll' : 'Roll up'}"></div>
     <div class="paper">
     <div class="face">
     <div class="card-head">${numButton(card.number)}
@@ -562,7 +590,7 @@ function renderCard(card) {
     ${merge ? `<button class="merge-btn" data-action='${esc(JSON.stringify({ type: 'merge', number: card.number, sha: card.fullHeadSha, prId: card.prId, url: card.url }))}'>🚀 Merge it!</button>` : ''}
     </div>
     </div>
-    <div class="rod bottom"></div>
+    <div class="rod bottom" title="${rolled ? 'Unroll' : 'Roll up'}">${label}</div>
   </article>`
 }
 
@@ -695,6 +723,14 @@ document.querySelector('.tabs').addEventListener('click', (event) => {
 
 app.addEventListener('click', async (event) => {
   const target = event.target
+  const rod = target.closest('.card[data-card] .rod')
+  if (rod) {
+    const number = Number(rod.closest('.card').dataset.card)
+    rolledUp.has(number) ? rolledUp.delete(number) : rolledUp.add(number)
+    toggledAt.set(number, Date.now())
+    try { localStorage.setItem(ROLLED_KEY, JSON.stringify([...rolledUp])) } catch {}
+    return render()
+  }
   const copyButton = target.closest('[data-copy]')
   if (copyButton) return copy(copyButton.dataset.copy, copyButton)
 
