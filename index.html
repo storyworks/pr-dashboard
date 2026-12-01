@@ -19,7 +19,7 @@
   --brick: #bc4749;
   --go: var(--lime);
   --go-border: var(--leaf);
-  --sage: #9caf88;
+  --sage: #6a994e;
   --merge-glow: rgba(56, 102, 65, 0.6);
   --wait: var(--sun);
   --wait-border: #d6b62c;
@@ -81,7 +81,7 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 @media (max-width: 480px) { main { padding: 12px 16px; } .grid { grid-template-columns: 1fr; } }
 
 .card {
-  border-radius: 12px; padding: 12px 14px; cursor: pointer;
+  border-radius: 12px; padding: 12px 14px;
   border: none; background: var(--surface);
   transition: background 0.3s;
 }
@@ -115,7 +115,12 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
   border-radius: 6px; padding: 1px 6px; cursor: copy;
 }
 .num:hover { background: var(--button-hover); }
-.num.copied::after { content: " copied"; font-weight: 400; color: var(--muted); }
+.num { position: relative; }
+.num.copied::after {
+  content: "Copied"; position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); z-index: 2;
+  font: 500 11px system-ui, sans-serif; white-space: nowrap; padding: 2px 6px; border-radius: 6px;
+  background: #1d1f23; color: #fff; pointer-events: none;
+}
 .title { color: var(--text); text-decoration: none; font-weight: 600; }
 .title:hover { text-decoration: underline; }
 .headline { margin: 6px 0 8px; font-weight: 600; font-size: 13px; }
@@ -128,6 +133,10 @@ ul.items li.todo { background: #ffffff8c; font-weight: 600; }
 ul.items li.wait { color: var(--muted); }
 ul.items .text { display: grid; gap: 1px; }
 ul.items .text .small-link { font-weight: 400; }
+/* The testing row opens the testing panel. */
+ul.items li.toggle, ul.done-list li.toggle { cursor: pointer; }
+ul.items li.toggle:hover { background: #ffffffbf; }
+.caret { font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 4px; white-space: nowrap; }
 ul.items .act { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 220px; }
 ul.done-list { list-style: none; margin: 0 0 6px; padding: 0 6px; color: var(--muted); font-size: 12px; display: grid; gap: 1px; }
 .badges { margin: 6px 0 0; }
@@ -259,7 +268,9 @@ function render() {
 // Make every card face as tall as the tallest one, so the grid stays even and nothing scrolls.
 function fitCards() {
   app.style.setProperty('--face-h', '0px')
-  const tallest = Math.max(0, ...[...app.querySelectorAll('.face')].map((face) => face.offsetHeight))
+  // Open cards grow on their own and don't set the height for the rest.
+  const closedFaces = [...app.querySelectorAll('.face')].filter((face) => !face.querySelector('.panel'))
+  const tallest = Math.max(0, ...closedFaces.map((face) => face.offsetHeight))
   app.style.setProperty('--face-h', `${tallest}px`)
 }
 window.addEventListener('resize', fitCards)
@@ -301,9 +312,8 @@ function itemIcon(item) {
   if (item.state === 'done') return '✅'
   if (item.state === 'wait') return '⏳'
   if (item.state === 'na') return '➖'
-  if (item.tag === 'red') return '❌'
   if (item.tag === 'green') return '🚀'
-  return '❎'
+  return '⚠️'
 }
 
 function renderActions(card, actions = []) {
@@ -312,7 +322,7 @@ function renderActions(card, actions = []) {
     .join('')
 }
 
-function renderItem(card, item) {
+function renderItem(card, item, isOpen) {
   const allLinks = item.links ?? []
   // Keep the card face short; the testing panel lists every link.
   const shown = allLinks.length > 3 ? allLinks.slice(0, 2) : allLinks
@@ -320,12 +330,19 @@ function renderItem(card, item) {
   const links =
     shown.map((link) => `<a class="chip" href="${esc(link.url)}" target="_blank" rel="noopener">↗ ${esc(link.label)}</a>`).join('') +
     (more ? `<button class="chip" data-toggle="${card.number}">+${more} more</button>` : '')
+  const isTesting = item.key === 'testing'
+  const caret = isTesting ? `<span class="caret">${isOpen ? '▴ hide testing' : '▾ testing'}</span>` : ''
   const link = item.link ? `<a class="small-link" href="${esc(item.link)}" target="_blank" rel="noopener">details ↗</a>` : ''
   const detail = item.detail ? `<span class="small-link">${esc(item.detail)}</span>` : ''
   const act = renderActions(card, item.actions) + links
-  return `<li class="${item.state}"><span>${itemIcon(item)}</span>
-    <span class="text"><span>${esc(item.label)} ${link}</span>${detail}</span>
+  return `<li class="${item.state}${isTesting ? ' toggle' : ''}"${isTesting ? ` data-toggle="${card.number}"` : ''}><span>${itemIcon(item)}</span>
+    <span class="text"><span>${esc(item.label)} ${link}${caret}</span>${detail}</span>
     <span class="act">${act}</span></li>`
+}
+
+function renderDone(card, item, isOpen) {
+  if (item.key !== 'testing') return `<li>${itemIcon(item)} ${esc(item.label)}</li>`
+  return `<li class="toggle" data-toggle="${card.number}">${itemIcon(item)} ${esc(item.label)}<span class="caret">${isOpen ? '▴ hide testing' : '▾ testing'}</span></li>`
 }
 
 function renderCard(card) {
@@ -339,14 +356,11 @@ function renderCard(card) {
       <a class="title" href="${esc(card.url)}" target="_blank" rel="noopener">${esc(card.title)}</a></div>
     <div class="face-body">
     ${card.autoLabeled || card.isDraft ? `<p class="badges">${card.autoLabeled ? '<span class="badge">auto-added on stage</span>' : ''}${card.isDraft ? '<span class="badge">draft</span>' : ''}</p>` : ''}
-    ${done.length ? `<ul class="done-list">${done.map((item) => `<li>${itemIcon(item)} ${esc(item.label)}</li>`).join('')}</ul>` : ''}
-    <ul class="items">${[...todo, ...wait].map((item) => renderItem(card, item)).join('')}</ul>
-    </div>
-    <div class="links">
-      <button class="btn" data-toggle="${card.number}">${isOpen ? 'Hide testing ▴' : 'Testing ▾'}</button>
-    </div>
-    </div>
+    ${done.length ? `<ul class="done-list">${done.map((item) => renderDone(card, item, isOpen)).join('')}</ul>` : ''}
+    <ul class="items">${[...todo, ...wait].map((item) => renderItem(card, item, isOpen)).join('')}</ul>
     ${isOpen ? renderPanel(card) : ''}
+    </div>
+    </div>
   </article>`
 }
 
@@ -364,7 +378,6 @@ function renderPanel(card) {
   const inferred = testing.inferredNeeded ? 'yes' : 'no'
   return `<section class="panel">
     <div>
-      <h3>Manual testing</h3>
       <div class="row">
         <label class="small-link">Needs testing
           <select data-set-testing="${card.number}">
@@ -383,14 +396,14 @@ function renderPanel(card) {
       </div>
     </div>
     <div><h3>Steps from the PR description</h3>${steps}</div>
-    <div><h3>Test links</h3><div class="row">${links || '<span class="small-link">Not ready yet</span>'}</div></div>
     <div class="row">
-      <button class="btn primary" data-copy-comment="${card.number}">📋 Copy test comment</button>
-      <a class="btn" href="${esc(card.url)}#issue-comment-box" target="_blank" rel="noopener">Open PR to comment ↗</a>
+      ${links}
+      <button class="btn primary" data-copy-comment="${card.number}">📋 Comment</button>
+      <a class="btn" href="${esc(card.url)}#issue-comment-box" target="_blank" rel="noopener">↗ PR</a>
     </div>
     <div><h3>Past testing comments</h3>${history}</div>
     ${failing.length || card.warnings.length ? `<div><h3>Checks</h3><div class="failing">${failing
-      .map((check) => `<div>❌ <a href="${esc(check.url)}" target="_blank" rel="noopener">${esc(check.name)}</a> — <span class="hint">${md(check.hint)}</span> ${renderActions(card, check.actions)}</div>`)
+      .map((check) => `<div>⚠️ <a href="${esc(check.url)}" target="_blank" rel="noopener">${esc(check.name)}</a> — <span class="hint">${md(check.hint)}</span> ${renderActions(card, check.actions)}</div>`)
       .join('')}${card.warnings.map((check) => `<div>⚠️ <a href="${esc(check.url)}" target="_blank" rel="noopener">${esc(check.name)}</a> — ${esc(check.hint)}</div>`).join('')}</div></div>` : ''}
   </section>`
 }
@@ -466,7 +479,9 @@ app.addEventListener('click', async (event) => {
   }
 
   const toggle = target.closest('[data-toggle]')
-  if (toggle) {
+  // A link or button inside the testing row keeps its own behaviour.
+  const control = target.closest('a, button, select')
+  if (toggle && (!control || control === toggle)) {
     const number = Number(toggle.dataset.toggle)
     expanded.has(number) ? expanded.delete(number) : expanded.add(number)
     return render()
@@ -476,8 +491,8 @@ app.addEventListener('click', async (event) => {
   if (commentButton) {
     const card = state.mine.find((c) => c.number === Number(commentButton.dataset.copyComment))
     await copy(card.testing.commentDraft)
-    commentButton.textContent = '📋 Copied — paste it on the PR'
-    setTimeout(() => (commentButton.textContent = '📋 Copy test comment'), 2000)
+    commentButton.textContent = '📋 Copied'
+    setTimeout(() => (commentButton.textContent = '📋 Comment'), 2000)
     return
   }
 
@@ -486,14 +501,6 @@ app.addEventListener('click', async (event) => {
   const unmark = target.closest('[data-unmark-tested]')
   if (unmark) return act({ type: 'set-testing', number: Number(unmark.dataset.unmarkTested), value: 'untested' }, unmark)
 
-  // Anywhere else on a card body toggles the testing panel; links and controls keep their own behaviour.
-  if (target.closest('a, button, select, .panel')) return
-  const card = target.closest('[data-card]')
-  if (card) {
-    const number = Number(card.dataset.card)
-    expanded.has(number) ? expanded.delete(number) : expanded.add(number)
-    render()
-  }
 })
 
 app.addEventListener('change', (event) => {
