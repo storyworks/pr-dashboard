@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PR Dashboard</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&display=swap" rel="stylesheet">
@@ -71,6 +72,10 @@ header.top {
   border-bottom: 1px solid var(--border);
 }
 header.top h1 { font-size: 16px; margin: 0; }
+header.top h1.logo { display: flex; color: var(--text); }
+header.top h1.logo svg { width: 34px; height: 34px; }
+.credit { text-align: center; font-size: 11px; color: var(--muted); margin: 24px 0 8px; }
+.credit a { color: inherit; }
 .tabs { display: flex; gap: 4px; }
 .tabs button {
   border: 1px solid var(--border); background: transparent; color: var(--text);
@@ -270,7 +275,7 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
 </head>
 <body>
 <header class="top">
-  <h1>PR Dashboard</h1>
+  <h1 class="logo"><svg viewBox="12 12 76 76" role="img" aria-label="PR Dashboard"><title>PR Dashboard</title><path fill="currentColor" d="m36.734 72.438s-0.015625 0.125-0.015625 0.1875v11.891c0 0.09375-0.09375 0.1875-0.1875 0.1875h-23.078c-0.09375 0-0.1875-0.09375-0.1875-0.1875v-11.891c0-0.10938 0.09375-0.1875 0.1875-0.1875zm14.234 0h-12.703s0.015625 0.125 0.015625 0.1875v11.891c0 0.09375 0.078125 0.1875 0.1875 0.1875h23.062c0.10938 0 0.1875-0.09375 0.1875-0.1875v-11.891s0-0.125 0.015625-0.1875zm35.578 0h-23.281s0.015625 0.125 0.015625 0.1875v11.891c0 0.09375 0.09375 0.1875 0.1875 0.1875h23.078c0.09375 0 0.1875-0.09375 0.1875-0.1875v-11.891c0-0.10938-0.09375-0.1875-0.1875-0.1875zm-60.578-1.5625h23.266s-0.015625-0.125-0.015625-0.1875v-11.891s0-0.125 0.015625-0.1875c-0.21875-0.03125-23.047 0.015625-23.266 0-0.10938 0-0.1875 0.078125-0.1875 0.1875v11.891c0 0.09375 0.078125 0.1875 0.1875 0.1875zm24.797-12.266s0.015625 0.125 0.015625 0.1875v11.891s0 0.125-0.015625 0.1875h23.266c0.10938 0 0.1875-0.09375 0.1875-0.1875v-11.891c0-0.10938-0.078125-0.1875-0.1875-0.1875zm10.953-1.75v-11.891c0-0.10938-0.078125-0.1875-0.1875-0.1875h-23.062c-0.10938 0-0.1875 0.078125-0.1875 0.1875v11.891c0 0.09375 0.078125 0.1875 0.1875 0.1875h23.062c0.10938 0 0.1875-0.09375 0.1875-0.1875zm-17.906-17.625c1.2031 0.48438 2.5469 0.65625 3.9688 0.51562-1.125-2.2188-2.8594-4.6094-5.4844-6.8594-0.32812-0.28125-0.35938-0.78125-0.078125-1.1094s0.78125-0.35938 1.0938-0.078125c1.7188 1.4844 3.0625 3.0156 4.1406 4.5156 1.3281 3.1562 1.4844 5.7812 1.4688 7h1.625c0.48438-4.0938 1.6875-8.0156 3.5938-11.656 2.2344-3.3125 5.0625-6.2656 8.2969-8.6562 0.34375-0.25 0.84375-0.17188 1.0938 0.17188s0.1875 0.84375-0.17188 1.0938c-3.3281 2.4531-6.1875 5.5156-8.3906 8.9688 9.7656 2.2031 16.953-7.1875 15.922-17.844-9.8438 0.40625-17.75 6.0625-17.359 14.141-1.625 2.7812-2.8594 5.7969-3.6562 8.8906-0.25-0.95312-0.59375-1.9688-1.0625-3.0469-0.8125-4.8125-5.6875-8.1562-11.578-8.4375-0.046875 5.875 2.5469 10.797 6.5938 12.391z"/></svg></h1>
   <nav class="tabs">
     <button data-tab="mine" class="active">My Work</button>
     <button data-tab="review">To review</button>
@@ -286,6 +291,7 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
   <button class="btn" id="sign-out" hidden>Forget token</button>
 </header>
 <main id="app"></main>
+<p class="credit">Brick icon by Zky Icon from <a href="https://thenounproject.com/" target="_blank" rel="noopener">Noun Project</a> (CC BY 3.0)</p>
 
 <!-- deploy.sh stamps this version; the import map makes every module load fresh after a deploy. -->
 <script type="importmap">
