@@ -194,6 +194,13 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
     <button data-tab="review">To review</button>
   </nav>
   <span class="status" id="status">Loading…</span>
+  <label class="small-link" title="How often to refresh while this tab is visible">Refresh
+    <select id="poll-ms">
+      <option value="5000">5s</option>
+      <option value="30000">30s</option>
+      <option value="60000">1 min</option>
+      <option value="900000">15 min</option>
+    </select></label>
   <button class="btn" id="sign-out" hidden>Forget token</button>
 </header>
 <main id="app"></main>
@@ -204,7 +211,20 @@ import { AuthError, getToken, setToken } from './js/github.js'
 
 const app = document.getElementById('app')
 const statusEl = document.getElementById('status')
-const POLL_MS = 5000
+const POLL_KEY = 'pr-dashboard:poll-ms'
+const POLL_CHOICES = [5000, 30000, 60000, 900000]
+let pollMs = 5000
+try {
+  const saved = Number(localStorage.getItem(POLL_KEY))
+  if (POLL_CHOICES.includes(saved)) pollMs = saved
+} catch {}
+const pollSelect = document.getElementById('poll-ms')
+pollSelect.value = String(pollMs)
+pollSelect.addEventListener('change', () => {
+  pollMs = Number(pollSelect.value)
+  try { localStorage.setItem(POLL_KEY, String(pollMs)) } catch {}
+  poll()
+})
 
 let state = null
 let lastJson = ''
@@ -234,7 +254,7 @@ async function poll(force = false) {
     if (error instanceof AuthError) return showTokenForm(error.message)
     statusEl.innerHTML = `<span class="error">${esc(error.message)}</span>`
   }
-  if (!document.hidden) timer = setTimeout(poll, POLL_MS)
+  if (!document.hidden) timer = setTimeout(poll, pollMs)
 }
 
 function acceptState(next) {
