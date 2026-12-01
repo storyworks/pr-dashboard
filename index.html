@@ -115,9 +115,8 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
      edges frame it. The size is fixed, as in Magia: rolling or opening a panel reveals more paper instead
      of stretching it. */
   /* paper-tile.jpg is the photo with a flipped copy underneath, so repeats meet edge to edge. */
-  /* Washi: cream paper with the background's grain, at a fixed size so it never stretches. */
-  background: linear-gradient(#ffffffad, #ffffffad), var(--washi) url("bg.webp") center top / 900px auto repeat;
-  background-blend-mode: normal, multiply;
+  /* Washi: the paper-grain photo, lightened, at a fixed size so it never stretches. */
+  background: #f6f5f2 url("scroll.webp") center top / 900px auto repeat;
   box-shadow: inset 0 0 0 1px rgba(120, 100, 70, 0.08);
   interpolate-size: allow-keywords;
 }
@@ -125,24 +124,23 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 .rod {
   position: relative; z-index: 2; height: var(--rod); margin: 0 -8px; border-radius: 0.3em;
   /* Magia's rods: the paper photo rolled into a cylinder, with its two shading gradients. */
-  /* Pale hinoki wood: fine grain along the rod, a soft highlight and a gentle shadow underneath. */
+  /* The same paper, rolled tight: a soft highlight along the middle and shade at the edges. */
   background:
     var(--shade),
-    repeating-linear-gradient(to bottom, rgba(160, 120, 70, 0.07) 0 1px, transparent 1px 3px, rgba(160, 120, 70, 0.05) 3px 4px, transparent 4px 7px),
-    linear-gradient(to right, #ead9b8, #f1e3c6 30%, #e8d5b0 55%, #efdfbf 80%, #e6d2ac);
-  box-shadow: 0 1px 2px rgba(90, 70, 40, 0.18);
+    #f6f5f2 url("scroll.webp") 0 0 / 900px auto repeat;
+  box-shadow: 0 1px 2px rgba(60, 55, 50, 0.2);
 }
 /* Top rod: Magia's top shadow is 1.5× the rod's height, so its dark band falls on the rod's lower edge
    and the rest spills onto the paper underneath. */
 .rod.top {
-  --shade: linear-gradient(to bottom, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0) 60%, rgba(120, 90, 50, 0.22) 100%);
+  --shade: linear-gradient(to bottom, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0) 60%, rgba(60, 55, 50, 0.3) 100%);
 }
 .rod.top::after {
   content: ""; position: absolute; left: 8px; right: 8px; top: 100%; height: 50%; pointer-events: none;
-  background: linear-gradient(to bottom, rgba(90, 70, 40, 0.16), rgba(90, 70, 40, 0));
+  background: linear-gradient(to bottom, rgba(60, 55, 50, 0.14), rgba(60, 55, 50, 0));
 }
 .rod.bottom {
-  --shade: linear-gradient(to bottom, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0) 60%, rgba(120, 90, 50, 0.28) 100%);
+  --shade: linear-gradient(to bottom, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0) 60%, rgba(60, 55, 50, 0.34) 100%);
 }
 .card.merge .paper { animation: pulse 2s ease-in-out infinite; }
 @keyframes spin { from { background-position: 0 0, 0 -240px; } }
@@ -305,9 +303,8 @@ select { font: inherit; font-size: 12px; background: var(--button); color: var(-
   position: relative; min-height: 46px; padding: 4px 22px 4px 80px; border: none; border-radius: 6px; align-items: center;
   color: #2a2926; --text: #2a2926; --muted: rgba(42, 41, 38, 0.66); --button: #ffffffa6; --button-hover: #ffffff; --border: rgba(42, 41, 38, 0.16);
   background:
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.5) 30%, rgba(255, 255, 255, 0) 60%, rgba(120, 90, 50, 0.22) 100%),
-    repeating-linear-gradient(to bottom, rgba(160, 120, 70, 0.07) 0 1px, transparent 1px 3px, rgba(160, 120, 70, 0.05) 3px 4px, transparent 4px 7px),
-    linear-gradient(to right, #ead9b8, #f1e3c6 30%, #e8d5b0 55%, #efdfbf 80%, #e6d2ac);
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.5) 30%, rgba(255, 255, 255, 0) 60%, rgba(60, 55, 50, 0.3) 100%),
+    #f6f5f2 url("scroll.webp") 0 0 / 900px auto repeat;
   box-shadow: 3px 6px 10px rgba(70, 60, 45, 0.16);
 }
 .closed-list li.rolled .title, .closed-list li.rolled .when { text-shadow: none; }
