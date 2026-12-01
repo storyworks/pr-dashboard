@@ -138,6 +138,8 @@ function evaluatePreviews(pr, checks) {
     const match = check.name.match(/^Deploy Preview \(([^,]+), \d+\/merge/)
     if (!match) continue
     const app = match[1]
+    // Only journeys and journeys-admin get tested by hand; other apps' previews don't matter here.
+    if (!TEST_APPS.includes(app)) continue
     let state = 'ready'
     if (check.running) state = 'deploying'
     else if (check.conclusion !== 'SUCCESS') state = 'failed'
@@ -361,11 +363,7 @@ export async function evaluatePr(pr, ctx) {
   const override = ctx.store.prs[pr.number] ?? {}
   const items = []
 
-  items.push(
-    pr.isDraft
-      ? { key: 'draft', state: 'todo', tag: 'grey', label: 'Mark ready for review', link: pr.url }
-      : { key: 'draft', state: 'done', label: 'Out of draft' }
-  )
+  if (pr.isDraft) items.push({ key: 'draft', state: 'todo', tag: 'grey', label: 'Mark ready for review', link: pr.url })
 
   const ci = evaluateChecks(pr, checks)
   if (ci.failing.length) {
@@ -400,10 +398,8 @@ export async function evaluatePr(pr, ctx) {
   const { previews, determined } = evaluatePreviews(pr, checks)
   const projects = projectsFromFiles(pr.files.nodes.map((file) => file.path))
   const target = override.target ?? (previews.length ? 'preview' : determined ? 'stage' : null)
-  const readyPreviews = previews.filter((preview) => preview.state === 'ready')
-  const journeysPreviews = readyPreviews.filter((preview) => TEST_APPS.includes(preview.app))
-  // Only the journeys apps, unless the PR has no journeys preview at all.
-  let testLinks = (journeysPreviews.length ? journeysPreviews : readyPreviews)
+  let testLinks = previews
+    .filter((preview) => preview.state === 'ready')
     .sort((a, b) => TEST_APPS.indexOf(a.app) - TEST_APPS.indexOf(b.app))
     .map((preview) => ({ label: preview.app, url: preview.url }))
   let autoLabeled = Boolean(ctx.store.autoLabeled[pr.number])
@@ -529,6 +525,8 @@ export function evaluateReviewPr(pr, login) {
     createdAt: pr.createdAt,
     status,
     rank,
-    links: [...previewLinks].map((url) => ({ label: url.replace('https://', '').replace('-jesusfilm.vercel.app', ''), url }))
+    links: [...previewLinks]
+      .map((url) => ({ label: url.replace('https://', '').replace(/-\d+-jesusfilm\.vercel\.app$/, ''), url }))
+      .filter((link) => TEST_APPS.includes(link.label))
   }
 }
