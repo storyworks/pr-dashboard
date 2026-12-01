@@ -287,19 +287,19 @@ function render() {
 }
 
 // Make every card face as tall as the tallest one, so the grid stays even and nothing scrolls.
-const CLOSED_MIN_TOP = 1260
 function fitCards() {
   app.style.setProperty('--face-h', '0px')
   // Open cards grow on their own and don't set the height for the rest.
   const closedFaces = [...app.querySelectorAll('.face')].filter((face) => !face.querySelector('.panel'))
   const tallest = Math.max(0, ...closedFaces.map((face) => face.offsetHeight))
   app.style.setProperty('--face-h', `${tallest}px`)
-  // Keep Recently closed below the first screenful, even with only a few cards.
+  // Keep Recently closed just below the first screenful, even with only a few cards.
+  const minTop = window.innerHeight
   const closedHead = document.getElementById('closed-head')
   if (closedHead) {
     closedHead.style.marginTop = ''
     const top = closedHead.getBoundingClientRect().top + window.scrollY
-    if (top < CLOSED_MIN_TOP) closedHead.style.marginTop = `${parseFloat(getComputedStyle(closedHead).marginTop) + CLOSED_MIN_TOP - top}px`
+    if (top < minTop) closedHead.style.marginTop = `${parseFloat(getComputedStyle(closedHead).marginTop) + minTop - top}px`
   }
 }
 window.addEventListener('resize', fitCards)
@@ -352,13 +352,7 @@ function renderActions(card, actions = []) {
 }
 
 function renderItem(card, item, isOpen) {
-  const allLinks = item.links ?? []
-  // Keep the card face short; the testing panel lists every link.
-  const shown = allLinks.length > 3 ? allLinks.slice(0, 2) : allLinks
-  const more = allLinks.length - shown.length
-  const links =
-    shown.map((link) => `<a class="chip" href="${esc(link.url)}" target="_blank" rel="noopener">↗ ${esc(link.label)}</a>`).join('') +
-    (more ? `<button class="chip" data-toggle="${card.number}">+${more} more</button>` : '')
+  const links = (item.links ?? []).map((link) => `<a class="chip" href="${esc(link.url)}" target="_blank" rel="noopener">${esc(link.label)} ↗</a>`).join('')
   const isTesting = item.key === 'testing'
   const link = item.link ? `<a class="small-link" href="${esc(item.link)}" target="_blank" rel="noopener">details ↗</a>` : ''
   const detail = item.detail ? `<span class="small-link">${esc(item.detail)}</span>` : ''
@@ -424,7 +418,7 @@ function renderReview() {
     .map(
       (pr) => `<li>${numButton(pr.number)}<span class="review-status r${pr.rank}">${esc(pr.status)}</span>
         <a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.title)}</a>
-        ${pr.links.map((link) => `<a class="chip" href="${esc(link.url)}" target="_blank" rel="noopener">↗ ${esc(link.label)}</a>`).join('')}
+        ${pr.links.map((link) => `<a class="chip" href="${esc(link.url)}" target="_blank" rel="noopener">${esc(link.label)} ↗</a>`).join('')}
         <span class="who">${esc(pr.author)}${pr.isDraft ? ' · draft' : ''}</span></li>`
     )
     .join('')}</ul>`

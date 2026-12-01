@@ -302,7 +302,8 @@ function buildCommentDraft(pr, steps, where) {
 function evaluateReview(pr) {
   const requested = pr.reviewRequests.nodes.map((node) => node.requestedReviewer?.login ?? node.requestedReviewer?.name).filter(Boolean)
   const reviews = pr.latestOpinionatedReviews.nodes
-  const unresolved = pr.reviewThreads.nodes.filter((thread) => !thread.isResolved).length
+  const unresolvedThreads = pr.reviewThreads.nodes.filter((thread) => !thread.isResolved)
+  const unresolved = unresolvedThreads.length
   const items = reviewStatus(pr, requested, reviews)
   // Unresolved threads are their own to-do, whatever the review state.
   if (unresolved) {
@@ -311,7 +312,8 @@ function evaluateReview(pr) {
       state: 'todo',
       label: `Resolve ${unresolved} review thread${unresolved === 1 ? '' : 's'}`,
       short: 'Resolve threads',
-      link: `${pr.url}/files`
+      // One link per thread, straight to its first comment.
+      links: unresolvedThreads.map((thread, index) => ({ label: String(index + 1), url: thread.comments.nodes[0]?.url ?? `${pr.url}/files` }))
     })
   }
   return items
