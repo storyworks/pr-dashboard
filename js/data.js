@@ -25,7 +25,8 @@ const DETAIL_QUERY = `
 query($n: Int!) {
   repository(owner: "JesusFilm", name: "core") {
     pullRequest(number: $n) {
-      number title url body isDraft createdAt updatedAt headRefName headRefOid mergeable reviewDecision
+      id number title url body isDraft createdAt updatedAt headRefName headRefOid mergeable reviewDecision
+      mergeQueueEntry { position state }
       assignees(first: 10) { nodes { login } }
       labels(first: 30) { nodes { name } }
       reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } ... on Team { name } } } }

@@ -503,7 +503,10 @@ export async function evaluatePr(pr, ctx) {
 
   const blocking = items.filter((item) => item.state === 'todo' || item.state === 'wait')
   const readyToMerge = blocking.length === 0 && !pr.isDraft
-  if (readyToMerge) items.push({ key: 'merge', state: 'todo', tag: 'green', label: 'Merge it', link: pr.url })
+  const queued = pr.mergeQueueEntry
+  if (readyToMerge && queued) {
+    items.push({ key: 'queue', state: 'wait', label: `In the merge queue (position ${queued.position}, ${queued.state.toLowerCase().replace(/_/g, " ")})`, link: `${pr.url.replace(/\/pull\/\d+$/, '')}/queue/main` })
+  } else if (readyToMerge) items.push({ key: 'merge', state: 'todo', tag: 'green', label: 'Merge it', link: pr.url })
 
   const moves = items.filter((item) => item.state === 'todo')
   const waits = items.filter((item) => item.state === 'wait')
@@ -527,6 +530,7 @@ export async function evaluatePr(pr, ctx) {
     updatedAt: pr.updatedAt,
     headSha: shortSha(pr.headRefOid),
     fullHeadSha: pr.headRefOid,
+    prId: pr.id,
     isDraft: pr.isDraft,
     colour,
     readyToMerge,

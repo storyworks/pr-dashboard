@@ -1,5 +1,5 @@
 // What used to be the local server: builds the dashboard state and runs actions, all in the browser.
-import { restWrite, REPO_SLUG } from './github.js'
+import { graphql, restWrite, REPO_SLUG } from './github.js'
 import { fetchLight, fetchDetails, fetchStageRuns, fetchReviewPrs, fetchClosedPrs, invalidatePr } from './data.js'
 import { evaluatePr, evaluateReviewPr, isBusy } from './evaluate.js'
 
@@ -98,10 +98,13 @@ export async function runAction(body) {
       }
       break
     case 'merge': {
-      // Squash is the only method the repo allows. Passing the commit refuses the merge if the branch moved since.
+      // main merges through GitHub's merge queue. Pinning the commit refuses it if the branch moved since.
       const sha = String(body.sha ?? '')
       if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('No commit to merge')
-      await restWrite('PUT', `repos/${REPO_SLUG}/pulls/${number}/merge`, { merge_method: 'squash', sha })
+      await graphql(
+        'mutation($id: ID!, $sha: GitObjectID!) { enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $sha }) { mergeQueueEntry { position } } }',
+        { id: String(body.prId), sha }
+      )
       break
     }
     case 'skip-testing': {
