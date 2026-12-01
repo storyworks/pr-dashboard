@@ -272,6 +272,9 @@ select { font: inherit; font-size: 12px; background: var(--button); color: var(-
 .token-form .error { color: var(--tag-red); }
 
 /* Recently entrusted: each PR rolled up; merged ones carry the seal. */
+.closed-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+@media (max-width: 800px) { .closed-list { grid-template-columns: 1fr; } }
+.closed-list li.rolled .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .closed-list { gap: 14px !important; padding: 0 6px !important; }
 .closed-list li.rolled {
   position: relative; min-height: 46px; padding: 4px 22px 4px 80px; border: none; border-radius: 6px; align-items: center;
@@ -510,7 +513,7 @@ function renderMine() {
         .map((pr) => {
           const arriving = arrivedAt.has(pr.number) && Date.now() - arrivedAt.get(pr.number) < 600
           return `<li class="rolled${pr.merged ? '' : ' unmerged'}${arriving ? ' arrive' : ''}">${pr.merged ? '<span class="seal">✓</span>' : ''}
-            ${numButton(pr.number)}<a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.title)}</a>
+            ${numButton(pr.number)}<a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener" title="${esc(pr.title)}">${esc(pr.title)}</a>
             <span class="when">${pr.merged ? 'merged' : 'closed'} ${ago(pr.closedAt)}</span></li>`
         })
         .join('')}</ul>`
