@@ -97,6 +97,13 @@ export async function runAction(body) {
         await restWrite('POST', `repos/${REPO_SLUG}/actions/runs/${Number(runId)}/rerun-failed-jobs`)
       }
       break
+    case 'merge': {
+      // Squash is the only method the repo allows. Passing the commit refuses the merge if the branch moved since.
+      const sha = String(body.sha ?? '')
+      if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('No commit to merge')
+      await restWrite('PUT', `repos/${REPO_SLUG}/pulls/${number}/merge`, { merge_method: 'squash', sha })
+      break
+    }
     case 'skip-testing': {
       // Posts the skip as a PR comment, so deleting that comment on GitHub undoes it.
       const sha = String(body.sha ?? '').slice(0, 7)

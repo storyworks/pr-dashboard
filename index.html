@@ -171,7 +171,7 @@ ul.done-list { list-style: none; margin: 0 0 6px; padding: 0 6px; color: var(--m
 
 .panel { margin: 4px 0 4px; cursor: default; display: grid; gap: 10px; }
 .merge-btn {
-  display: block; margin-top: 10px; padding: 12px 16px; border-radius: 12px; text-align: center;
+  display: block; width: 100%; border: none; cursor: pointer; margin-top: 10px; padding: 12px 16px; border-radius: 12px; text-align: center;
   background: var(--lime); color: #1d2a12; font: 700 17px system-ui, sans-serif; text-decoration: none;
   box-shadow: 0 2px 0 #00000026, inset 0 1px 0 #ffffff66;
 }
@@ -459,7 +459,7 @@ function renderCard(card) {
     ${done.length ? `<ul class="done-list">${done.map((item) => renderDone(card, item)).join('')}</ul>` : ''}
     <ul class="items">${[...todo, ...wait].map((item) => renderItem(card, item)).join('')}</ul>
     </div>
-    ${merge ? `<a class="merge-btn" href="${esc(card.url)}" target="_blank" rel="noopener">🚀 Merge it!</a>` : ''}
+    ${merge ? `<button class="merge-btn" data-action='${esc(JSON.stringify({ type: 'merge', number: card.number, sha: card.fullHeadSha, url: card.url }))}'>🚀 Merge it!</button>` : ''}
     </div>
   </article>`
 }
@@ -523,6 +523,7 @@ async function act(payload, button) {
 function describeAction(action) {
   switch (action.type) {
     case 'add-stage-label': return `Add the "on stage" label to #${action.number}?`
+    case 'merge': return `Squash and merge #${action.number} into main?`
     case 'skip-testing': return `Post a comment on #${action.number} saying manual testing isn't needed at ${action.sha.slice(0, 7)}?`
     case 'assign-me': return `Assign yourself to #${action.number}?`
     case 'rerun': return `Re-run failed jobs on #${action.number}?`
@@ -573,10 +574,14 @@ document.addEventListener('click', (event) => {
   const link = event.target.closest('a[target="_blank"]')
   if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
   event.preventDefault()
-  const opened = window.open(link.href, '_blank')
-  if (opened) opened.opener = null
-  else window.location.href = link.href
+  openTab(link.href)
 })
+
+function openTab(url) {
+  const opened = window.open(url, '_blank')
+  if (opened) opened.opener = null
+  else window.location.href = url
+}
 
 document.querySelector('.tabs').addEventListener('click', (event) => {
   const button = event.target.closest('button[data-tab]')
@@ -603,6 +608,8 @@ app.addEventListener('click', async (event) => {
       action.reviewers = who.split(',').map((name) => name.trim()).filter(Boolean)
     }
     if (!confirm(describeAction(action))) return
+    // Open the PR now, while the click still counts as a user gesture, so it isn't blocked as a popup.
+    if (action.type === 'merge') openTab(action.url)
     return act(action, actionButton)
   }
 
