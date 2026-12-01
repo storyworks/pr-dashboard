@@ -215,9 +215,34 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
 </header>
 <main id="app"></main>
 
+<!-- deploy.sh stamps this version; the import map makes every module load fresh after a deploy. -->
+<script type="importmap">
+{ "imports": {
+  "./js/backend.js": "./js/backend.js?v=VERSION_STAMP",
+  "./js/data.js": "./js/data.js?v=VERSION_STAMP",
+  "./js/evaluate.js": "./js/evaluate.js?v=VERSION_STAMP",
+  "./js/github.js": "./js/github.js?v=VERSION_STAMP"
+} }
+</script>
 <script type="module">
 import { getState, runAction } from './js/backend.js'
 import { AuthError, getRateLimits, getToken, setToken } from './js/github.js'
+
+// When a newer version is deployed, refresh the cached page and reload into it.
+const VERSION = 'VERSION_STAMP'
+async function checkForUpdate() {
+  try {
+    const res = await fetch('./version.json', { cache: 'no-store' })
+    const { version } = await res.json()
+    if (!version || version === VERSION) return
+    await fetch('./', { cache: 'reload' })
+    location.reload()
+  } catch {
+    // Offline or not deployed with deploy.sh: keep running this version.
+  }
+}
+setInterval(checkForUpdate, 60_000)
+document.addEventListener('visibilitychange', () => !document.hidden && checkForUpdate())
 
 const app = document.getElementById('app')
 const statusEl = document.getElementById('status')

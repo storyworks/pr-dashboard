@@ -21,3 +21,7 @@ The first time you open it, paste a GitHub token with `repo` scope (`gh auth tok
 - `js/data.js`: queries and caching
 - `js/evaluate.js`: checklist and status logic
 - `js/backend.js`: builds the state and runs actions
+
+## Deploying
+
+Run `./deploy.sh` to push changes. It stamps a new version into `index.html` and `version.json`. Open dashboards check `version.json` every minute and when the tab comes back into view. When the version changes they reload with fresh copies of every file, so you don't have to wait out GitHub Pages' 10-minute cache.
