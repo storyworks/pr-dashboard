@@ -93,13 +93,10 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
   --tag-red: var(--brick); --tag-green: var(--forest);
   color: var(--text);
 }
-.card.go { --tint: var(--lime); }
-.card.wait { --tint: var(--sun); }
-.card.merge { --tint: var(--sage); }
 .paper {
   position: relative; overflow: hidden; margin: calc(var(--rod) / -2) 0; padding: calc(var(--rod) / 2 + 16px) 22px;
-  /* Status colour dyed into the paper, then grain, stains and darkened edges on top. */
-  background-color: color-mix(in srgb, var(--tint, #e9dcbc) 34%, #f6ebd0);
+  /* The same beige as the rolled scrolls, with grain, stains and darkened edges on top. */
+  background-color: #ecdcb6;
   background-image:
     radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(110, 70, 25, 0.38) 100%),
     radial-gradient(circle at 18% 30%, rgba(140, 95, 40, 0.12), transparent 22%),
@@ -116,16 +113,10 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
     linear-gradient(to bottom, #5e4426 0%, #b79a6a 18%, #f6e9cc 42%, #e3cfa4 58%, #9b7c4f 82%, #4d371d 100%);
   box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
 }
-.rod::before, .rod::after {
-  /* Rolled ends: a little spiral at each side. */
-  content: ""; position: absolute; top: 0; width: 10px; height: 100%; border-radius: 50%;
-  background: repeating-radial-gradient(circle at 50% 50%, #d8c194 0 1.5px, #8a6a3e 1.5px 3px);
-}
-.rod::before { left: -3px; } .rod::after { right: -3px; }
 .card.merge .paper { animation: pulse 2s ease-in-out infinite; }
 @keyframes spin { from { background-position: 0 -120px, 0 0; } }
 
-/* A closed PR rolls back up; a merged one is then stamped with the seal, before it joins Recently closed. */
+/* A closed PR rolls back up; a merged one is then stamped with the seal, before it joins Recently entrusted. */
 .card.rollup .paper { animation: rollup 1s cubic-bezier(.5, 0, .7, .4) both; animation-delay: var(--t, 0ms); }
 .card.rollup .rod.bottom { animation: spin 1s reverse both; animation-delay: var(--t, 0ms); }
 @keyframes rollup { from { height: auto; } to { height: 0; padding-top: 0; padding-bottom: 0; } }
@@ -251,24 +242,19 @@ select { font: inherit; font-size: 12px; background: var(--button); color: var(-
 .token-form input { font: 14px ui-monospace, monospace; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
 .token-form .error { color: var(--tag-red); }
 
-/* Recently closed: each PR rolled up; merged ones carry the seal. */
-.closed-list { gap: 10px !important; padding: 0 6px !important; }
+/* Recently entrusted: each PR rolled up; merged ones carry the seal. */
+.closed-list { gap: 14px !important; padding: 0 6px !important; }
 .closed-list li.rolled {
-  position: relative; min-height: 46px; padding: 4px 22px 4px 74px; border: none; border-radius: 12px / 50%; align-items: center;
+  position: relative; min-height: 46px; padding: 4px 22px 4px 80px; border: none; border-radius: 12px / 50%; align-items: center;
   color: #2b2116; --text: #2b2116; --muted: rgba(43, 33, 22, 0.7); --button: #fff8e88c; --button-hover: #fff8e8e6; --border: rgba(43, 33, 22, 0.2);
   background:
     repeating-linear-gradient(to bottom, rgba(90, 60, 25, 0.08) 0 1px, transparent 1px 5px),
     linear-gradient(to bottom, #5e4426 0%, #b79a6a 14%, #f6e9cc 40%, #e9d6ad 60%, #a3845a 84%, #4d371d 100%);
   box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
 }
-.closed-list li.rolled::before, .closed-list li.rolled::after {
-  content: ""; position: absolute; top: 0; width: 14px; height: 100%; border-radius: 50%;
-  background: repeating-radial-gradient(circle at 50% 50%, #d8c194 0 2px, #8a6a3e 2px 4px);
-}
-.closed-list li.rolled::before { left: -4px; } .closed-list li.rolled::after { right: -4px; }
 .closed-list li.rolled .title { font-family: "IM Fell English", Georgia, serif; font-weight: 400; font-size: 16px; }
 .closed-list li.rolled .num { font-family: "IM Fell English", Georgia, serif; font-size: 14px; }
-.closed-list li.rolled .seal { position: absolute; left: 38px; top: 50%; width: 36px; height: 36px; font-size: 15px; }
+.closed-list li.rolled .seal { position: absolute; left: 40px; top: 50%; width: 44px; height: 44px; font-size: 18px; }
 .closed-list li.rolled.unmerged { opacity: 0.6; padding-left: 22px; }
 .closed-list li.rolled.arrive { animation: arrive 0.6s ease-out both; }
 @keyframes arrive { from { opacity: 0; transform: translateY(-14px); } }
@@ -286,7 +272,7 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
 <header class="top">
   <h1>PR Dashboard</h1>
   <nav class="tabs">
-    <button data-tab="mine" class="active">My PRs</button>
+    <button data-tab="mine" class="active">My Work</button>
     <button data-tab="review">To review</button>
   </nav>
   <span class="status" id="status">Loading…</span>
@@ -353,9 +339,9 @@ let tab = 'mine'
 let timer = null
 const expanded = new Set()
 // Every open PR seen since this page loaded. When one closes it rolls up in place (and a merged
-// one is sealed), then moves to Recently closed.
+// one is sealed), then moves to Recently entrusted.
 const seenOpen = new Map()
-// When each closed card started rolling up, and when it joined Recently closed, for the animations.
+// When each closed card started rolling up, and when it joined Recently entrusted, for the animations.
 const rollStart = new Map()
 const arrivedAt = new Map()
 const ROLLUP_MS = 2600
@@ -421,7 +407,7 @@ function render() {
   if (!state) return
   document.querySelectorAll('.tabs button').forEach((button) => {
     const count = button.dataset.tab === 'mine' ? state.mine.length : state.review.length
-    button.textContent = `${button.dataset.tab === 'mine' ? 'My PRs' : 'To review'} (${count})`
+    button.textContent = `${button.dataset.tab === 'mine' ? 'My Work' : 'To review'} (${count})`
     button.classList.toggle('active', button.dataset.tab === tab)
   })
   // Only touch the page when something changed, so a refresh never swallows a click.
@@ -440,7 +426,7 @@ function fitCards() {
   const closedFaces = [...app.querySelectorAll('.face')].filter((face) => !face.querySelector('.panel'))
   const tallest = Math.max(0, ...closedFaces.map((face) => face.offsetHeight))
   app.style.setProperty('--face-h', `${tallest}px`)
-  // Keep Recently closed just below the first screenful, even with only a few cards.
+  // Keep Recently entrusted just below the first screenful, even with only a few cards.
   const minTop = window.innerHeight
   const closedHead = document.getElementById('closed-head')
   if (closedHead) {
@@ -478,7 +464,7 @@ function renderMine() {
   if (nextFrame < Infinity) renderAgainIn(Math.max(50, nextFrame))
   const closed = state.closed.filter((pr) => !ghostNumbers.has(pr.number))
   const closedHtml = closed.length
-    ? `<h2 class="section" id="closed-head">Recently closed (30 days)</h2><ul class="closed-list">${closed
+    ? `<h2 class="section" id="closed-head">Recently entrusted (30 days)</h2><ul class="closed-list">${closed
         .map((pr) => {
           const arriving = arrivedAt.has(pr.number) && Date.now() - arrivedAt.get(pr.number) < 600
           return `<li class="rolled${pr.merged ? '' : ' unmerged'}${arriving ? ' arrive' : ''}">${pr.merged ? '<span class="seal">✓</span>' : ''}
