@@ -136,7 +136,8 @@ ul.items .text .small-link { font-weight: 400; }
 /* The testing row opens the testing panel. */
 ul.items li.toggle, ul.done-list li.toggle { cursor: pointer; }
 ul.items li.toggle:hover { background: #ffffffbf; }
-.caret { font-size: 11px; color: var(--muted); font-weight: 400; margin-left: 4px; white-space: nowrap; }
+/* The testing panel opens inside the testing row, across all its columns. */
+li .panel { grid-column: 1 / -1; font-weight: 400; color: var(--text); font-size: 13px; }
 ul.items .act { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 220px; }
 ul.done-list { list-style: none; margin: 0 0 6px; padding: 0 6px; color: var(--muted); font-size: 12px; display: grid; gap: 1px; }
 .badges { margin: 6px 0 0; }
@@ -158,7 +159,7 @@ ul.done-list { list-style: none; margin: 0 0 6px; padding: 0 6px; color: var(--m
 .btn:disabled { opacity: 0.5; cursor: wait; }
 .small-link { font-size: 12px; color: var(--muted); }
 
-.panel { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border); cursor: default; display: grid; gap: 10px; }
+.panel { margin: 4px 0 4px; cursor: default; display: grid; gap: 10px; }
 .panel h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 4px; }
 .steps { white-space: pre-wrap; background: var(--code); padding: 8px; border-radius: 8px; font-size: 12.5px; max-height: 260px; overflow: auto; margin: 0; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
@@ -331,18 +332,17 @@ function renderItem(card, item, isOpen) {
     shown.map((link) => `<a class="chip" href="${esc(link.url)}" target="_blank" rel="noopener">↗ ${esc(link.label)}</a>`).join('') +
     (more ? `<button class="chip" data-toggle="${card.number}">+${more} more</button>` : '')
   const isTesting = item.key === 'testing'
-  const caret = isTesting ? `<span class="caret">${isOpen ? '▴ hide testing' : '▾ testing'}</span>` : ''
   const link = item.link ? `<a class="small-link" href="${esc(item.link)}" target="_blank" rel="noopener">details ↗</a>` : ''
   const detail = item.detail ? `<span class="small-link">${esc(item.detail)}</span>` : ''
   const act = renderActions(card, item.actions) + links
   return `<li class="${item.state}${isTesting ? ' toggle' : ''}"${isTesting ? ` data-toggle="${card.number}"` : ''}><span>${itemIcon(item)}</span>
-    <span class="text"><span>${esc(item.label)} ${link}${caret}</span>${detail}</span>
-    <span class="act">${act}</span></li>`
+    <span class="text"><span>${esc(item.label)} ${link}</span>${detail}</span>
+    <span class="act">${act}</span>${isTesting && isOpen ? renderPanel(card) : ''}</li>`
 }
 
 function renderDone(card, item, isOpen) {
   if (item.key !== 'testing') return `<li>${itemIcon(item)} ${esc(item.label)}</li>`
-  return `<li class="toggle" data-toggle="${card.number}">${itemIcon(item)} ${esc(item.label)}<span class="caret">${isOpen ? '▴ hide testing' : '▾ testing'}</span></li>`
+  return `<li class="toggle" data-toggle="${card.number}">${itemIcon(item)} ${esc(item.label)}${isOpen ? renderPanel(card) : ''}</li>`
 }
 
 function renderCard(card) {
@@ -358,7 +358,6 @@ function renderCard(card) {
     ${card.autoLabeled || card.isDraft ? `<p class="badges">${card.autoLabeled ? '<span class="badge">auto-added on stage</span>' : ''}${card.isDraft ? '<span class="badge">draft</span>' : ''}</p>` : ''}
     ${done.length ? `<ul class="done-list">${done.map((item) => renderDone(card, item, isOpen)).join('')}</ul>` : ''}
     <ul class="items">${[...todo, ...wait].map((item) => renderItem(card, item, isOpen)).join('')}</ul>
-    ${isOpen ? renderPanel(card) : ''}
     </div>
     </div>
   </article>`
@@ -369,42 +368,40 @@ function renderPanel(card) {
   const ci = card.items.find((item) => item.key === 'ci')
   const failing = ci?.failing ?? []
   const steps = testing.steps ? `<pre class="steps">${esc(testing.steps)}</pre>` : '<p class="small-link">No testing section in the PR description.</p>'
-  const links = testing.links.map((link) => `<a class="chip" href="${esc(link.url)}" target="_blank" rel="noopener">↗ ${esc(link.label)}</a>`).join('')
   const history = testing.history.length
-    ? `<ul class="history">${testing.history
+    ? `<div><h3>Past test comments</h3><ul class="history">${testing.history
         .map((entry) => `<li>✅ <a href="${esc(entry.url)}" target="_blank" rel="noopener">${esc(entry.sha)}</a> · ${ago(entry.createdAt)} — ${esc(entry.firstLine.replace(/\*\*/g, ''))}</li>`)
-        .join('')}</ul>`
-    : '<p class="small-link">No testing comments yet.</p>'
+        .join('')}</ul></div>`
+    : ''
   const inferred = testing.inferredNeeded ? 'yes' : 'no'
+  const skip = testing.needed && !testing.tested
+    ? `<button class="btn" data-mark-tested="${card.number}" data-sha="${esc(card.fullHeadSha)}" title="Count this commit as tested without posting a comment">Skip at ${esc(card.headSha)}</button>`
+    : ''
+  const unskip = testing.tested ? `<button class="btn" data-unmark-tested="${card.number}">Clear my tested tick</button>` : ''
   return `<section class="panel">
-    <div>
-      <div class="row">
-        <label class="small-link">Needs testing
-          <select data-set-testing="${card.number}">
-            <option value="auto" ${!testing.override ? 'selected' : ''}>Auto (${inferred})</option>
-            <option value="needed" ${testing.override === 'needed' ? 'selected' : ''}>Yes</option>
-            <option value="notNeeded" ${testing.override === 'notNeeded' ? 'selected' : ''}>No</option>
-          </select></label>
-        <label class="small-link">Test on
-          <select data-set-target="${card.number}">
-            <option value="auto" ${!testing.targetOverride ? 'selected' : ''}>Auto (${esc(testing.target ?? '…')})</option>
-            <option value="preview" ${testing.targetOverride === 'preview' ? 'selected' : ''}>Preview</option>
-            <option value="stage" ${testing.targetOverride === 'stage' ? 'selected' : ''}>Stage</option>
-          </select></label>
-        ${testing.needed && !testing.tested ? `<button class="btn" data-mark-tested="${card.number}" data-sha="${esc(card.fullHeadSha)}">Mark tested at ${esc(card.headSha)}</button>` : ''}
-        ${testing.tested ? `<button class="btn" data-unmark-tested="${card.number}">Clear my tested tick</button>` : ''}
-      </div>
-    </div>
-    <div><h3>Steps from the PR description</h3>${steps}</div>
+    <div><h3>Testing steps</h3>${steps}</div>
     <div class="row">
-      ${links}
       <button class="btn primary" data-copy-comment="${card.number}">📋 Comment</button>
-      <a class="btn" href="${esc(card.url)}#issue-comment-box" target="_blank" rel="noopener">↗ PR</a>
+      ${skip}${unskip}
     </div>
-    <div><h3>Past testing comments</h3>${history}</div>
+    ${history}
     ${failing.length || card.warnings.length ? `<div><h3>Checks</h3><div class="failing">${failing
       .map((check) => `<div>⚠️ <a href="${esc(check.url)}" target="_blank" rel="noopener">${esc(check.name)}</a> — <span class="hint">${md(check.hint)}</span> ${renderActions(card, check.actions)}</div>`)
       .join('')}${card.warnings.map((check) => `<div>⚠️ <a href="${esc(check.url)}" target="_blank" rel="noopener">${esc(check.name)}</a> — ${esc(check.hint)}</div>`).join('')}</div></div>` : ''}
+    <div class="row">
+      <label class="small-link">Needs testing
+        <select data-set-testing="${card.number}">
+          <option value="auto" ${!testing.override ? 'selected' : ''}>Auto (${inferred})</option>
+          <option value="needed" ${testing.override === 'needed' ? 'selected' : ''}>Yes</option>
+          <option value="notNeeded" ${testing.override === 'notNeeded' ? 'selected' : ''}>No</option>
+        </select></label>
+      <label class="small-link">Test on
+        <select data-set-target="${card.number}">
+          <option value="auto" ${!testing.targetOverride ? 'selected' : ''}>Auto (${esc(testing.target ?? '…')})</option>
+          <option value="preview" ${testing.targetOverride === 'preview' ? 'selected' : ''}>Preview</option>
+          <option value="stage" ${testing.targetOverride === 'stage' ? 'selected' : ''}>Stage</option>
+        </select></label>
+    </div>
   </section>`
 }
 
@@ -481,7 +478,7 @@ app.addEventListener('click', async (event) => {
   const toggle = target.closest('[data-toggle]')
   // A link or button inside the testing row keeps its own behaviour.
   const control = target.closest('a, button, select')
-  if (toggle && (!control || control === toggle)) {
+  if (toggle && (!control || control === toggle) && !target.closest('.panel')) {
     const number = Number(toggle.dataset.toggle)
     expanded.has(number) ? expanded.delete(number) : expanded.add(number)
     return render()
