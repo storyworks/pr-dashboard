@@ -428,9 +428,7 @@ export async function evaluatePr(pr, ctx) {
   const waits = items.filter((item) => item.state === 'wait')
   let colour = 'wait'
   if (readyToMerge) colour = 'merge'
-  else if (moves.length >= 3) colour = 'g3'
-  else if (moves.length === 2) colour = 'g2'
-  else if (moves.length === 1) colour = 'g1'
+  else if (moves.length) colour = 'go'
 
   const headline = moves.length
     ? `${moves.length} to do: ${moves.map((item) => item.short ?? item.label.split(' — ')[0]).join(' · ')}`
