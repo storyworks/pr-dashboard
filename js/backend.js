@@ -6,7 +6,7 @@ import { evaluatePr, evaluateReviewPr, isBusy } from './evaluate.js'
 const STORE_KEY = 'pr-dashboard:store'
 const STAGE_LABEL = 'on stage'
 
-// Manual overrides and which PRs got the automatic label. Kept in this browser only.
+// Which PRs got the automatic label. Kept in this browser only.
 let store = { prs: {}, autoLabeled: {} }
 try {
   const saved = localStorage.getItem(STORE_KEY)
@@ -97,20 +97,13 @@ export async function runAction(body) {
         await restWrite('POST', `repos/${REPO_SLUG}/actions/runs/${Number(runId)}/rerun-failed-jobs`)
       }
       break
-    case 'set-testing': {
-      const entry = (store.prs[number] ??= {})
-      if (body.value === 'tested') entry.tested = { sha: body.sha, at: new Date().toISOString() }
-      else if (body.value === 'untested') delete entry.tested
-      else if (body.value === 'needed' || body.value === 'notNeeded') entry.testing = body.value
-      else if (body.value === 'auto') delete entry.testing
-      saveStore()
-      break
-    }
-    case 'set-target': {
-      const entry = (store.prs[number] ??= {})
-      if (body.value === 'preview' || body.value === 'stage') entry.target = body.value
-      else delete entry.target
-      saveStore()
+    case 'skip-testing': {
+      // Posts the skip as a PR comment, so deleting that comment on GitHub undoes it.
+      const sha = String(body.sha ?? '').slice(0, 7)
+      if (!/^[0-9a-f]{7}$/.test(sha)) throw new Error('No commit to skip at')
+      await restWrite('POST', `${issue}/comments`, {
+        body: `<!-- pr-dashboard:tested sha=${sha} skip -->\n⏭️ **Manual testing not needed** at ${sha}.`
+      })
       break
     }
     default:

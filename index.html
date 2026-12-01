@@ -170,6 +170,14 @@ ul.done-list { list-style: none; margin: 0 0 6px; padding: 0 6px; color: var(--m
 .small-link { font-size: 12px; color: var(--muted); }
 
 .panel { margin: 4px 0 4px; cursor: default; display: grid; gap: 10px; }
+.merge-btn {
+  display: block; margin-top: 10px; padding: 12px 16px; border-radius: 12px; text-align: center;
+  background: var(--lime); color: #1d2a12; font: 700 17px system-ui, sans-serif; text-decoration: none;
+  box-shadow: 0 2px 0 #00000026, inset 0 1px 0 #ffffff66;
+}
+.history a { color: inherit; }
+.merge-btn:hover { filter: brightness(1.06); }
+.merge-btn:active { transform: translateY(1px); box-shadow: inset 0 1px 0 #ffffff66; }
 .threads { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 ul.items .threads li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 0; }
 .panel h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin: 0 0 4px; }
@@ -438,7 +446,8 @@ function renderDone(card, item) {
 }
 
 function renderCard(card) {
-  const todo = card.items.filter((item) => item.state === 'todo')
+  const merge = card.items.find((item) => item.key === 'merge')
+  const todo = card.items.filter((item) => item.state === 'todo' && item !== merge)
   const wait = card.items.filter((item) => item.state === 'wait')
   const done = card.items.filter((item) => item.state === 'done' || item.state === 'na')
   return `<article class="card ${card.colour}" data-card="${card.number}">
@@ -450,6 +459,7 @@ function renderCard(card) {
     ${done.length ? `<ul class="done-list">${done.map((item) => renderDone(card, item)).join('')}</ul>` : ''}
     <ul class="items">${[...todo, ...wait].map((item) => renderItem(card, item)).join('')}</ul>
     </div>
+    ${merge ? `<a class="merge-btn" href="${esc(card.url)}" target="_blank" rel="noopener">🚀 Merge it!</a>` : ''}
     </div>
   </article>`
 }
@@ -459,21 +469,24 @@ function renderPanel(card) {
   const ci = card.items.find((item) => item.key === 'ci')
   const failing = ci?.failing ?? []
   const steps = testing.steps ? `<pre class="steps">${esc(testing.steps)}</pre>` : '<p class="small-link">No testing section in the PR description.</p>'
+  const historyLine = (entry) => {
+    const where = entry.where.map((link) => `<a href="${esc(link.url)}" target="_blank" rel="noopener">${esc(link.label)}</a>`).join(', ')
+    const what = entry.skipped ? 'Testing not needed' : `Passed testing${where ? ` on ${where}` : ''}`
+    return `<li>${entry.skipped ? '⏭️' : '✅'} <a href="${esc(entry.url)}" target="_blank" rel="noopener">${esc(entry.sha)}</a> · ${ago(entry.createdAt)} — ${what}</li>`
+  }
   const history = testing.history.length
-    ? `<div><h3>Past test comments</h3><ul class="history">${testing.history
-        .map((entry) => `<li>✅ <a href="${esc(entry.url)}" target="_blank" rel="noopener">${esc(entry.sha)}</a> · ${ago(entry.createdAt)} — ${esc(entry.firstLine.replace(/\*\*/g, ''))}</li>`)
-        .join('')}</ul></div>`
+    ? `<div><h3>Past test comments</h3><ul class="history">${testing.history.map(historyLine).join('')}</ul></div>`
     : ''
-  const skip = testing.needed && !testing.tested
-    ? `<button class="btn" data-mark-tested="${card.number}" data-sha="${esc(card.fullHeadSha)}" title="Count this commit as tested without posting a comment">Skip at ${esc(card.headSha)}</button>`
-    : ''
-  const unskip = testing.tested ? `<button class="btn" data-unmark-tested="${card.number}">Clear my tested tick</button>` : ''
-  return `<section class="panel">
-    <div><h3>Testing steps</h3>${steps}</div>
+  // Once tested (or skipped), only the record matters; to undo, delete the comment on GitHub.
+  const todo = testing.tested
+    ? ''
+    : `<div><h3>Testing steps</h3>${steps}</div>
     <div class="row">
       <button class="btn primary" data-copy-comment="${card.number}">📋 Comment</button>
-      ${skip}${unskip}
-    </div>
+      ${renderActions(card, [{ type: 'skip-testing', label: `Skip at ${card.headSha}`, sha: card.fullHeadSha }])}
+    </div>`
+  return `<section class="panel">
+    ${todo}
     ${history}
     ${failing.length || card.warnings.length ? `<div><h3>Checks</h3><div class="failing">${failing
       .map((check) => `<div>⚠️ <a href="${esc(check.url)}" target="_blank" rel="noopener">${esc(check.name)}</a> — <span class="hint">${md(check.hint)}</span> ${renderActions(card, check.actions)}</div>`)
@@ -510,6 +523,7 @@ async function act(payload, button) {
 function describeAction(action) {
   switch (action.type) {
     case 'add-stage-label': return `Add the "on stage" label to #${action.number}?`
+    case 'skip-testing': return `Post a comment on #${action.number} saying manual testing isn't needed at ${action.sha.slice(0, 7)}?`
     case 'assign-me': return `Assign yourself to #${action.number}?`
     case 'rerun': return `Re-run failed jobs on #${action.number}?`
     case 'request-review': return `Request review from ${action.reviewers.join(', ')} on #${action.number}?`
@@ -610,10 +624,6 @@ app.addEventListener('click', async (event) => {
     return
   }
 
-  const mark = target.closest('[data-mark-tested]')
-  if (mark) return act({ type: 'set-testing', number: Number(mark.dataset.markTested), value: 'tested', sha: mark.dataset.sha }, mark)
-  const unmark = target.closest('[data-unmark-tested]')
-  if (unmark) return act({ type: 'set-testing', number: Number(unmark.dataset.unmarkTested), value: 'untested' }, unmark)
 
 })
 

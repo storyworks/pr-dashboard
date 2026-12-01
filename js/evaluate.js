@@ -2,7 +2,8 @@
 // each either your move ("todo"), someone else's ("wait"), finished ("done") or not applicable ("na").
 import { compare, fetchCheckRuns } from './data.js'
 
-export const TEST_MARKER = /<!--\s*pr-dashboard:tested sha=([0-9a-f]{7,40})\s*-->/
+// A test comment's marker; " skip" means the comment said testing wasn't needed at that commit.
+export const TEST_MARKER = /<!--\s*pr-dashboard:tested sha=([0-9a-f]{7,40})(\s+skip)?\s*-->/
 const STAGE_LABEL = 'on stage'
 const STAGE_BOT = 'stage-branch-merger'
 
@@ -244,32 +245,31 @@ function testHistory(pr, login) {
   return pr.comments.nodes
     .filter((comment) => comment.author?.login === login && TEST_MARKER.test(comment.body))
     .map((comment) => {
-      const sha = comment.body.match(TEST_MARKER)[1]
+      const [, sha, skip] = comment.body.match(TEST_MARKER)
       const firstLine =
         comment.body
           .split('\n')
           .map((line) => line.trim())
           .find((line) => line && !TEST_MARKER.test(line)) ?? ''
-      return { sha: shortSha(sha), fullSha: sha, url: comment.url, createdAt: comment.createdAt, firstLine }
+      // Where it was tested: the markdown links in the comment's first line.
+      const where = [...firstLine.matchAll(/\[([^\]]+)\]\((https:[^)\s]+)\)/g)].map(([, label, url]) => ({ label, url }))
+      return { sha: shortSha(sha), fullSha: sha, url: comment.url, createdAt: comment.createdAt, skipped: Boolean(skip), where }
     })
     .reverse()
 }
 
-async function evaluateTested(pr, override, history) {
-  const candidates = []
-  if (history[0]) candidates.push({ sha: history[0].fullSha, at: history[0].createdAt, source: 'comment' })
-  if (override?.tested) candidates.push({ sha: override.tested.sha, at: override.tested.at, source: 'manual' })
-  candidates.sort((a, b) => b.at.localeCompare(a.at))
-  const latest = candidates[0]
+// Only PR comments count: deleting the comment on GitHub clears the tick.
+async function evaluateTested(pr, history) {
+  const latest = history[0] && { sha: history[0].fullSha, skipped: history[0].skipped }
   if (!latest) return { tested: false }
-  if (pr.headRefOid.startsWith(latest.sha)) return { tested: true, sha: shortSha(latest.sha), source: latest.source }
+  if (pr.headRefOid.startsWith(latest.sha)) return { tested: true, sha: shortSha(latest.sha), skipped: latest.skipped }
 
   // Only count files this PR itself changes, so merging main into the branch doesn't reset the tick.
   const prFiles = new Set(pr.files.nodes.map((file) => file.path))
   const since = await compare(latest.sha, pr.headRefOid)
   const changed = since.files.filter((path) => prFiles.has(path) && needsTestingFile(path))
   if (since.status !== 'unknown' && changed.length === 0) {
-    return { tested: true, sha: shortSha(latest.sha), source: latest.source, carried: true }
+    return { tested: true, sha: shortSha(latest.sha), skipped: latest.skipped, carried: true }
   }
   return { tested: false, staleSha: shortSha(latest.sha), changedSince: changed }
 }
@@ -425,7 +425,6 @@ function reviewStatus(pr, requested, reviews) {
 export async function evaluatePr(pr, ctx) {
   const commit = pr.commits.nodes[0]?.commit
   const checks = latestChecks(commit?.statusCheckRollup?.contexts?.nodes ?? [])
-  const override = ctx.store.prs[pr.number] ?? {}
   const items = []
 
   if (pr.isDraft) items.push({ key: 'draft', state: 'todo', tag: 'grey', label: 'Mark ready for review', link: pr.url })
@@ -459,7 +458,7 @@ export async function evaluatePr(pr, ctx) {
   const inferredNeeded = relevantFiles.length > 0 || pr.files.totalCount > 100
   const needed = inferredNeeded
   const history = testHistory(pr, ctx.login)
-  const tested = await evaluateTested(pr, override, history)
+  const tested = await evaluateTested(pr, history)
   const { previews, determined } = evaluatePreviews(pr, checks)
   const projects = projectsFromFiles(pr.files.nodes.map((file) => file.path))
   const target = previews.length ? 'preview' : determined ? 'stage' : null
@@ -472,8 +471,8 @@ export async function evaluatePr(pr, ctx) {
   if (!needed) {
     items.push({ key: 'testing', state: 'na', label: 'No manual testing needed (no app code changed)' })
   } else if (tested.tested) {
-    const how = tested.source === 'manual' ? 'marked by you' : 'comment posted'
-    items.push({ key: 'testing', state: 'done', label: `Manually tested at ${tested.sha} (${how}${tested.carried ? ', no app changes since' : ''})` })
+    const what = tested.skipped ? 'Manual testing not needed' : 'Manually tested'
+    items.push({ key: 'testing', state: 'done', label: `${what} at ${tested.sha}${tested.carried ? ' (no app changes since)' : ''}` })
   } else {
     const retest = tested.staleSha ? ` — re-test: ${tested.changedSince.length} file(s) changed since ${tested.staleSha}` : ''
     if (target === 'preview') {
