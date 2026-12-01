@@ -81,7 +81,7 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
 @media (max-width: 480px) { main { padding: 12px 16px; } .grid { grid-template-columns: 1fr; } }
 
 .card {
-  border-radius: 12px; padding: 12px 14px;
+  border-radius: 14px; padding: 20px 22px;
   border: none; background: var(--surface);
   transition: background 0.3s;
 }
@@ -287,12 +287,20 @@ function render() {
 }
 
 // Make every card face as tall as the tallest one, so the grid stays even and nothing scrolls.
+const CLOSED_MIN_TOP = 1260
 function fitCards() {
   app.style.setProperty('--face-h', '0px')
   // Open cards grow on their own and don't set the height for the rest.
   const closedFaces = [...app.querySelectorAll('.face')].filter((face) => !face.querySelector('.panel'))
   const tallest = Math.max(0, ...closedFaces.map((face) => face.offsetHeight))
   app.style.setProperty('--face-h', `${tallest}px`)
+  // Keep Recently closed below the first screenful, even with only a few cards.
+  const closedHead = document.getElementById('closed-head')
+  if (closedHead) {
+    closedHead.style.marginTop = ''
+    const top = closedHead.getBoundingClientRect().top + window.scrollY
+    if (top < CLOSED_MIN_TOP) closedHead.style.marginTop = `${parseFloat(getComputedStyle(closedHead).marginTop) + CLOSED_MIN_TOP - top}px`
+  }
 }
 window.addEventListener('resize', fitCards)
 
@@ -307,7 +315,7 @@ function renderMine() {
     : '<p class="empty">No open PRs 🎉</p>'
   const closed = state.closed.filter((pr) => !ghostNumbers.has(pr.number))
   const closedHtml = closed.length
-    ? `<h2 class="section">Recently closed (30 days)</h2><ul class="closed-list">${closed
+    ? `<h2 class="section" id="closed-head">Recently closed (30 days)</h2><ul class="closed-list">${closed
         .map(
           (pr) => `<li>${numButton(pr.number)}<a class="title" href="${esc(pr.url)}" target="_blank" rel="noopener">${esc(pr.title)}</a>
             <span class="when">${pr.merged ? '🟣 merged' : '⚪ closed'} ${ago(pr.closedAt)}</span></li>`
@@ -393,7 +401,6 @@ function renderPanel(card) {
         .map((entry) => `<li>✅ <a href="${esc(entry.url)}" target="_blank" rel="noopener">${esc(entry.sha)}</a> · ${ago(entry.createdAt)} — ${esc(entry.firstLine.replace(/\*\*/g, ''))}</li>`)
         .join('')}</ul></div>`
     : ''
-  const inferred = testing.inferredNeeded ? 'yes' : 'no'
   const skip = testing.needed && !testing.tested
     ? `<button class="btn" data-mark-tested="${card.number}" data-sha="${esc(card.fullHeadSha)}" title="Count this commit as tested without posting a comment">Skip at ${esc(card.headSha)}</button>`
     : ''
@@ -408,20 +415,6 @@ function renderPanel(card) {
     ${failing.length || card.warnings.length ? `<div><h3>Checks</h3><div class="failing">${failing
       .map((check) => `<div>⚠️ <a href="${esc(check.url)}" target="_blank" rel="noopener">${esc(check.name)}</a> — <span class="hint">${md(check.hint)}</span> ${renderActions(card, check.actions)}</div>`)
       .join('')}${card.warnings.map((check) => `<div>⚠️ <a href="${esc(check.url)}" target="_blank" rel="noopener">${esc(check.name)}</a> — ${esc(check.hint)}</div>`).join('')}</div></div>` : ''}
-    <div class="row">
-      <label class="small-link">Needs testing
-        <select data-set-testing="${card.number}">
-          <option value="auto" ${!testing.override ? 'selected' : ''}>Auto (${inferred})</option>
-          <option value="needed" ${testing.override === 'needed' ? 'selected' : ''}>Yes</option>
-          <option value="notNeeded" ${testing.override === 'notNeeded' ? 'selected' : ''}>No</option>
-        </select></label>
-      <label class="small-link">Test on
-        <select data-set-target="${card.number}">
-          <option value="auto" ${!testing.targetOverride ? 'selected' : ''}>Auto (${esc(testing.target ?? '…')})</option>
-          <option value="preview" ${testing.targetOverride === 'preview' ? 'selected' : ''}>Preview</option>
-          <option value="stage" ${testing.targetOverride === 'stage' ? 'selected' : ''}>Stage</option>
-        </select></label>
-    </div>
   </section>`
 }
 
@@ -518,12 +511,6 @@ app.addEventListener('click', async (event) => {
   const unmark = target.closest('[data-unmark-tested]')
   if (unmark) return act({ type: 'set-testing', number: Number(unmark.dataset.unmarkTested), value: 'untested' }, unmark)
 
-})
-
-app.addEventListener('change', (event) => {
-  const select = event.target
-  if (select.dataset.setTesting) act({ type: 'set-testing', number: Number(select.dataset.setTesting), value: select.value })
-  if (select.dataset.setTarget) act({ type: 'set-target', number: Number(select.dataset.setTarget), value: select.value })
 })
 
 // ---------- token setup ----------

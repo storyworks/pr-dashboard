@@ -392,12 +392,12 @@ export async function evaluatePr(pr, ctx) {
   // Manual testing
   const relevantFiles = pr.files.nodes.map((file) => file.path).filter(needsTestingFile)
   const inferredNeeded = relevantFiles.length > 0 || pr.files.totalCount > 100
-  const needed = override.testing === 'needed' ? true : override.testing === 'notNeeded' ? false : inferredNeeded
+  const needed = inferredNeeded
   const history = testHistory(pr, ctx.login)
   const tested = await evaluateTested(pr, override, history)
   const { previews, determined } = evaluatePreviews(pr, checks)
   const projects = projectsFromFiles(pr.files.nodes.map((file) => file.path))
-  const target = override.target ?? (previews.length ? 'preview' : determined ? 'stage' : null)
+  const target = previews.length ? 'preview' : determined ? 'stage' : null
   let testLinks = previews
     .filter((preview) => preview.state === 'ready')
     .sort((a, b) => TEST_APPS.indexOf(a.app) - TEST_APPS.indexOf(b.app))
@@ -405,7 +405,7 @@ export async function evaluatePr(pr, ctx) {
   let autoLabeled = Boolean(ctx.store.autoLabeled[pr.number])
 
   if (!needed) {
-    items.push({ key: 'testing', state: 'na', label: override.testing === 'notNeeded' ? 'No manual testing (set by you)' : 'No manual testing needed (no app code changed)' })
+    items.push({ key: 'testing', state: 'na', label: 'No manual testing needed (no app code changed)' })
   } else if (tested.tested) {
     const how = tested.source === 'manual' ? 'marked by you' : 'comment posted'
     items.push({ key: 'testing', state: 'done', label: `Manually tested at ${tested.sha} (${how}${tested.carried ? ', no app changes since' : ''})` })
@@ -428,7 +428,7 @@ export async function evaluatePr(pr, ctx) {
         })
       } else items.push({ key: 'testing', state: 'wait', label: 'Waiting for preview deploy' })
     } else if (target === 'stage') {
-      const stage = await evaluateStage(pr, ctx, projects, !pr.isDraft && !override.target)
+      const stage = await evaluateStage(pr, ctx, projects, !pr.isDraft)
       if (stage.auto) autoLabeled = true
       if (stage.links) testLinks = stage.links
       items.push({ key: 'testing', ...stage, label: `${stage.label}${stage.ready ? retest : ''}` })
@@ -473,8 +473,6 @@ export async function evaluatePr(pr, ctx) {
     testing: {
       needed,
       inferredNeeded,
-      override: override.testing ?? null,
-      targetOverride: override.target ?? null,
       target,
       tested: tested.tested,
       steps,
