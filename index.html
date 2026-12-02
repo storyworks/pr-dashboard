@@ -765,6 +765,20 @@ document.querySelector('.tabs').addEventListener('click', (event) => {
   poll(true)
 })
 
+// Opening or closing a panel unrolls or rolls the scroll to its new length, with the bottom rod turning,
+// the same way rolling a card by hand does.
+const folding = new Set()
+function rollPaper(number, from, to, opening) {
+  const card = app.querySelector(`.card[data-card="${number}"]`)
+  const paper = card?.querySelector('.paper')
+  if (!paper || !to || from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve()
+  const duration = Math.min(800, Math.max(350, Math.abs(to - from) * 3))
+  const easing = opening ? 'cubic-bezier(.3, .7, .3, 1)' : 'cubic-bezier(.5, 0, .7, .4)'
+  const spin = [{ backgroundPosition: '0 0, 0 -240px' }, { backgroundPosition: '0 0, 0 0' }]
+  card.querySelector('.rod.bottom')?.animate(opening ? spin : spin.reverse(), { duration, easing })
+  return paper.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration, easing }).finished.catch(() => {})
+}
+
 app.addEventListener('click', async (event) => {
   const target = event.target
   const rod = target.closest('.card[data-card] .rod')
@@ -800,8 +814,28 @@ app.addEventListener('click', async (event) => {
   const control = target.closest('a, button, select')
   if (toggle && (!control || control === toggle) && !target.closest('.panel')) {
     const key = toggle.dataset.toggle
-    expanded.has(key) ? expanded.delete(key) : expanded.add(key)
-    return render()
+    if (folding.has(key)) return
+    const number = key.split(':')[0]
+    const paper = () => app.querySelector(`.card[data-card="${number}"]:not(.rolled) .paper`)
+    const before = paper()?.offsetHeight
+    if (expanded.has(key)) {
+      // Roll the paper up past the panel first, then take the panel away, so nothing on the scroll jumps.
+      const panel = toggle.querySelector(':scope > .panel')
+      if (!before || !panel) { expanded.delete(key); return render() }
+      panel.style.display = 'none'
+      const after = paper().offsetHeight
+      panel.style.display = ''
+      folding.add(key)
+      return rollPaper(number, before, after, false).then(() => {
+        folding.delete(key)
+        expanded.delete(key)
+        render()
+      })
+    }
+    expanded.add(key)
+    render()
+    if (before) rollPaper(number, before, paper()?.offsetHeight, true)
+    return
   }
 
   const commentButton = target.closest('[data-copy-comment]')
