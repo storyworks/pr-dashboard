@@ -67,17 +67,24 @@
 [hidden] { display: none !important; }
 body {
   margin: 0;
-  /* Watercolour river, pre-blurred so it reads like the frosted header; dark mode lays a veil over it. */
-  background: linear-gradient(var(--veil), var(--veil)) fixed, var(--bg) url("river.webp") center / cover fixed;
+  background: var(--bg);
   color: var(--text);
   font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+/* Watercolour river, frosted the same way as the header: a 6px blur under the same teal tint.
+   Dark mode lays a veil over it. Oversized so the blur has no soft edge at the window border. */
+body::before {
+  content: ""; position: fixed; inset: -24px; z-index: -1; pointer-events: none;
+  background: linear-gradient(var(--veil), var(--veil)), linear-gradient(rgba(20, 30, 30, 0.2), rgba(20, 30, 30, 0.2)), url("river.webp") center / cover;
+  filter: blur(6px);
 }
 header.top {
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
   padding: 12px 20px;
   /* Sits on the painting: white ink over a light frosting, dark enough to read against the pale sky. */
-  background: linear-gradient(rgba(20, 30, 30, 0.45), rgba(20, 30, 30, 0.2));
+  /* The page is already frosted and tinted; only darken the top edge a little more for the white text. */
+  background: linear-gradient(rgba(20, 30, 30, 0.25), rgba(20, 30, 30, 0));
   backdrop-filter: blur(6px);
   --text: #fff; --muted: rgba(255, 255, 255, 0.88); --border: rgba(255, 255, 255, 0.55); --button: rgba(0, 0, 0, 0.2);
   color: var(--text); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
