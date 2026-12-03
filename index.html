@@ -7,14 +7,17 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@500;600;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<!-- Only the 済 on the merged seal needs a Japanese face, so load just that one glyph. -->
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@800&text=%E6%B8%88&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: #f4f3ef;
   --veil: transparent;
-  /* One Japanese family with clean Latin: the serif for titles and the 済 seal, the sans for everything else. */
-  --font-title: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
-  --font-ui: "Noto Sans JP", "Hiragino Sans", system-ui, sans-serif;
+  /* A brush-contrast serif for titles, a plain sans for everything else, and a Mincho only for the 済 seal. */
+  --font-title: "Cormorant Garamond", Georgia, serif;
+  --font-ui: "DM Sans", system-ui, sans-serif;
+  --font-seal: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
   --gutter: clamp(16px, 5vw, 72px);
   --surface: #ffffff;
   --text: #1d1f23;
@@ -189,7 +192,7 @@ main { padding: clamp(32px, 9vh, 110px) var(--gutter) 48px; max-width: 1600px; m
 /* Hanko: a square red ink stamp reading 済 ("done"), inked unevenly with the paper grain showing through. */
 .seal {
   width: 50px; height: 50px; display: grid; place-items: center; transform: translate(-50%, -50%) rotate(-6deg);
-  font: 800 28px/1 var(--font-title); color: var(--camellia);
+  font: 800 28px/1 var(--font-seal); color: var(--camellia);
   border: 3px solid var(--camellia); border-radius: 5px; box-shadow: inset 0 0 0 2px #fff0, inset 0 0 0 3px var(--camellia);
   padding: 2px; mix-blend-mode: multiply; opacity: 0.9;
   -webkit-mask: url("bg.webp") center / 140px auto; mask: url("bg.webp") center / 140px auto; mask-mode: luminance;
@@ -199,9 +202,9 @@ main { padding: clamp(32px, 9vh, 110px) var(--gutter) 48px; max-width: 1600px; m
   .card.merge .paper { animation: none; box-shadow: 0 0 10px 3px var(--merge-glow); }
   .seal { animation: none; }
 }
-.card-head .num, .title { font-family: var(--font-title); }
+.card-head .num, .title { font-family: var(--font-title); font-variant-numeric: lining-nums; }
 .card-head .num { font-weight: 400; font-size: 20px; }
-.card-head .title { font-weight: 500; font-size: 15px; line-height: 1.4; }
+.card-head .title { font-weight: 600; font-size: 18px; line-height: 1.25; }
 /* Fixed-height face so cards line up; the testing panel opens below it. */
 /* Every card face is as tall as the tallest one (set by fitCards), so nothing scrolls. */
 .face { min-height: var(--face-h, 0px); display: flex; flex-direction: column; }
@@ -226,7 +229,7 @@ main { padding: clamp(32px, 9vh, 110px) var(--gutter) 48px; max-width: 1600px; m
   font: 500 11px var(--font-ui); white-space: nowrap; padding: 2px 6px; border-radius: 6px;
   background: #1d1f23; color: #fff; pointer-events: none;
 }
-.card-head .num { font-size: 16px; font-weight: 600; padding: 2px 10px; border-radius: 8px; letter-spacing: 0.02em; }
+.card-head .num { font-size: 18px; font-weight: 700; padding: 1px 10px; border-radius: 8px; }
 /* In a card the title sits under the number, so "Copied" shows beside it instead. */
 .card-head .num.copied::after { top: 50%; left: calc(100% + 8px); transform: translateY(-50%); }
 #copy-box {
@@ -341,8 +344,8 @@ select { font: inherit; font-size: 12px; background: var(--button); color: var(-
 }
 .closed-list li.rolled .title, .closed-list li.rolled .when { text-shadow: none; }
 .closed-list li.rolled .when { color: #4a4640; }
-.closed-list li.rolled .title { font-family: var(--font-title); font-weight: 500; font-size: 15px; }
-.closed-list li.rolled .num { font-family: var(--font-title); font-size: 13px; font-weight: 600; }
+.closed-list li.rolled .title { font-family: var(--font-title); font-weight: 600; font-size: 17px; }
+.closed-list li.rolled .num { font-family: var(--font-title); font-size: 15px; font-weight: 700; font-variant-numeric: lining-nums; }
 .closed-list li.rolled .seal { position: absolute; left: 40px; top: 50%; width: 40px; height: 40px; font-size: 22px; }
 .closed-list li.rolled.unmerged { opacity: 0.6; padding-left: 22px; }
 .closed-list li.rolled.arrive { animation: arrive 0.6s ease-out both; }
