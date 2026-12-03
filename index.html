@@ -53,7 +53,7 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #15171c;
-    --veil: rgba(12, 14, 18, 0.6);
+    --veil: rgba(6, 9, 18, 0.35);
     --surface: #1f2228;
     --text: #e8e9ec;
     --muted: #9a9ea7;
@@ -83,16 +83,14 @@ html { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.65) transpa
 [hidden] { display: none !important; }
 body {
   margin: 0;
-  background: var(--bg);
+  background: #1e2d4a; /* the indigo, while the cloth image loads */
   color: var(--text);
   font: 14px/1.5 var(--font-ui);
 }
-/* Watercolour river, frosted the same way as the header: a 6px blur under the same teal tint.
-   Dark mode lays a veil over it. Oversized so the blur has no soft edge at the window border. */
+/* Indigo-dyed cloth with a faint seigaiha wave pattern. Dark mode lays a veil over it. */
 body::before {
-  content: ""; position: fixed; inset: -24px; z-index: -1; pointer-events: none;
-  background: linear-gradient(var(--veil), var(--veil)), linear-gradient(rgba(20, 30, 30, 0.2), rgba(20, 30, 30, 0.2)), url("river.webp") center / cover;
-  filter: blur(6px);
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(var(--veil), var(--veil)), url("indigo.webp") center / cover;
 }
 header.top {
   position: sticky; top: 0; z-index: 5;
@@ -101,8 +99,8 @@ header.top {
      centred). The logo sits in the top-left corner, so the left padding always leaves room for it. */
   --edge: calc(max(0px, (100% - 1600px) / 2) + var(--gutter));
   padding: 12px var(--edge) 12px max(var(--edge), 62px);
-  /* The page is already frosted and tinted; only darken the top edge a little more for the white text. */
-  background: linear-gradient(rgba(20, 30, 30, 0.25), rgba(20, 30, 30, 0));
+  /* Darken the top edge a little for the white text. */
+  background: linear-gradient(rgba(8, 14, 30, 0.35), rgba(8, 14, 30, 0));
   backdrop-filter: blur(6px);
   --text: #fff; --muted: rgba(255, 255, 255, 0.88); --border: rgba(255, 255, 255, 0.55); --button: rgba(0, 0, 0, 0.2);
   color: var(--text); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
