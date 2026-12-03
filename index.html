@@ -82,8 +82,10 @@ body::before {
 header.top {
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-  padding: 12px var(--gutter);
-  /* Sits on the painting: white ink over a light frosting, dark enough to read against the pale sky. */
+  /* Full width, but the tabs and controls line up with the scroll group's edges below (main is 1600px max,
+     centred). The logo sits in the top-left corner, so the left padding always leaves room for it. */
+  --edge: calc(max(0px, (100% - 1600px) / 2) + var(--gutter));
+  padding: 12px var(--edge) 12px max(var(--edge), 62px);
   /* The page is already frosted and tinted; only darken the top edge a little more for the white text. */
   background: linear-gradient(rgba(20, 30, 30, 0.25), rgba(20, 30, 30, 0));
   backdrop-filter: blur(6px);
@@ -93,7 +95,7 @@ header.top {
 header.top .tabs button.active { color: var(--sumi); text-shadow: none; }
 header.top select option { color: var(--sumi); }
 header.top h1 { font-size: 16px; margin: 0; }
-header.top h1.logo { display: flex; color: var(--text); }
+header.top h1.logo { display: flex; color: var(--text); position: absolute; left: 16px; top: 50%; translate: 0 -50%; }
 header.top h1.logo svg { width: 34px; height: 34px; }
 .tabs { display: flex; gap: 4px; }
 .tabs button {
@@ -103,7 +105,7 @@ header.top h1.logo svg { width: 34px; height: 34px; }
 .tabs button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
 .status { margin-left: auto; color: var(--muted); font-size: 12px; }
 .status .error { color: var(--tag-red); }
-main { padding: 24px var(--gutter) 48px; max-width: 1600px; margin: 0 auto; }
+main { padding: clamp(32px, 9vh, 110px) var(--gutter) 48px; max-width: 1600px; margin: 0 auto; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 44px 40px; align-items: start; }
 @media (max-width: 480px) { main { padding: 12px 16px; } .grid { grid-template-columns: 1fr; } }
 
