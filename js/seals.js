@@ -13,13 +13,14 @@ const KANJI = { ci: 'ci', conflicts: 'conflicts', threads: 'threads' }
 const VERSION = new URL(import.meta.url).searchParams.get('v') ?? ''
 const seal = (name) => `seals/${name}.webp${VERSION ? `?v=${VERSION}` : ''}`
 
-// The seal image for a check, or null when it has no seal. Failing CI and a conflict with main
-// get charcoal seals; other unfinished checks get none.
+// The seal image for a check, or null when it has no seal. Every check always has one: red once it's
+// done, charcoal while it isn't (failing, in conflict, running, open threads, untested, no reviewer).
+const NOT_YET = { ci: 'ci-running', conflicts: 'checking', threads: 'threads-open', testing: 'untested', reviewer: 'frame-unassigned' }
 export function checkSeal(item) {
-  if (item.state === 'todo') {
-    if (item.key === 'ci') return seal('ci-failed')
-    if (item.key === 'conflicts') return seal('conflict')
-    return null
+  if (item.state === 'todo' || item.state === 'wait') {
+    if (item.key === 'ci' && item.state === 'todo') return seal('ci-failed')
+    if (item.key === 'conflicts' && item.state === 'todo') return seal('conflict')
+    return NOT_YET[item.key] ? seal(NOT_YET[item.key]) : null
   }
   if (KANJI[item.key]) return seal(KANJI[item.key])
   if (item.key === 'testing') return item.state === 'na' || item.skipped ? seal('skipped') : seal('tested')

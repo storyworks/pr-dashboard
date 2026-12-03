@@ -712,8 +712,10 @@ function renderStamps(card, done) {
       if (expanded.has(key)) panel = renderPanel(card, key)
       continue
     }
-    const hint = item.state === 'todo' ? { ci: 'CI', conflicts: 'Main' }[item.key] : STAMP_HINTS[item.key]
-    stamps.push(stamp(card, item.key, src, item.label, hint ?? item.label))
+    const hint = item.key === 'reviewer' ? 'Reviewer' : STAMP_HINTS[item.key]
+    // A not-yet seal has its own id, so the red one is pressed fresh when the check passes.
+    const id = item.state === 'todo' || item.state === 'wait' ? `${item.key}:${item.state}` : item.key
+    stamps.push(stamp(card, id, src, item.label, hint ?? item.label))
   }
   // The seals sit beside the PR number; the test record and any unsealed lines stay in the body.
   return {
@@ -727,8 +729,8 @@ function renderCard(card) {
   const todo = card.items.filter((item) => item.state === 'todo' && item !== merge)
   const wait = card.items.filter((item) => item.state === 'wait')
   const done = card.items.filter((item) => item.state === 'done' || item.state === 'na')
-  // Failing CI and a conflict with main also get a (charcoal) seal, beside their to-do row.
-  const sealed = renderStamps(card, [...done, ...todo.filter((item) => checkSeal(item))])
+  // Unfinished checks get a charcoal seal too, beside their to-do or waiting row, so every seal is always there.
+  const sealed = renderStamps(card, [...done, ...[...todo, ...wait].filter((item) => checkSeal(item))])
   const rolled = rolledUp.has(card.number)
   const sinceToggle = Date.now() - (toggledAt.get(card.number) ?? -Infinity)
   const moving = sinceToggle < TOGGLE_MS ? (rolled ? ' rolling-up' : ' unrolling') : rolled ? ' rolled' : ''
