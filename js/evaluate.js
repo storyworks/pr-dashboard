@@ -520,7 +520,8 @@ export async function evaluatePr(pr, ctx) {
   if (queued) {
     items.push({ key: 'queue', state: 'wait', label: `In the merge queue (position ${queued.position}, ${queued.state.toLowerCase().replace(/_/g, ' ')})`, link: `${pr.url.replace(/\/pull\/\d+$/, '')}/queue/main` })
   } else {
-    const pulled = await pulledFromQueue(pr, commit, ctx.login)
+    // Only once every check is stamped, so it doesn't pile onto a card that still has work on it.
+    const pulled = readyToMerge ? await pulledFromQueue(pr, commit, ctx) : null
     if (pulled) items.push(pulled)
     if (readyToMerge) items.push({ key: 'merge', state: 'todo', tag: 'green', label: pulled ? 'Merge again' : 'Merge it', link: pr.url })
   }
@@ -571,11 +572,13 @@ export async function evaluatePr(pr, ctx) {
 
 // The queue drops a PR when its checks fail against the latest main (or it conflicts). GitHub only notes
 // that on the timeline, so it's shown until the PR is queued again or gets a new commit.
-// Leaving the queue yourself isn't flagged.
+// Only drops after you queued it with this dashboard's Merge button count; leaving the queue yourself doesn't.
 const QUEUE_BOT = 'github-merge-queue'
-async function pulledFromQueue(pr, commit, login) {
+async function pulledFromQueue(pr, commit, { login, store }) {
   const event = pr.queueEvents?.nodes?.at(-1)
   if (event?.__typename !== 'RemovedFromMergeQueueEvent') return null
+  const clickedAt = store?.queuedHere?.[pr.number]
+  if (!clickedAt || event.createdAt < clickedAt) return null
   if (commit?.committedDate && commit.committedDate > event.createdAt) return null
   const by = event.actor?.login
   if (by === login) return null

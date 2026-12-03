@@ -6,8 +6,8 @@ import { evaluatePr, evaluateReviewPr, isBusy } from './evaluate.js'
 const STORE_KEY = 'pr-dashboard:store'
 const STAGE_LABEL = 'on stage'
 
-// Which PRs got the automatic label. Kept in this browser only.
-let store = { prs: {}, autoLabeled: {} }
+// Which PRs got the automatic label, and when you queued each PR from here. Kept in this browser only.
+let store = { prs: {}, autoLabeled: {}, queuedHere: {} }
 try {
   const saved = localStorage.getItem(STORE_KEY)
   if (saved) store = { ...store, ...JSON.parse(saved) }
@@ -110,6 +110,9 @@ export async function runAction(body) {
         'mutation($id: ID!, $sha: GitObjectID!) { enqueuePullRequest(input: { pullRequestId: $id, expectedHeadOid: $sha }) { mergeQueueEntry { position } } }',
         { id: String(body.prId), sha }
       )
+      // Only a drop after this click is reported on the card.
+      store.queuedHere = { ...store.queuedHere, [number]: new Date().toISOString() }
+      saveStore()
       break
     }
     case 'skip-testing': {
