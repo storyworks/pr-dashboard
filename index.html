@@ -12,6 +12,7 @@
 :root {
   --bg: #f4f3ef;
   --veil: transparent;
+  --gutter: clamp(16px, 5vw, 72px);
   --surface: #ffffff;
   --text: #1d1f23;
   --muted: #6b6f76;
@@ -81,7 +82,7 @@ body::before {
 header.top {
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-  padding: 12px 20px;
+  padding: 12px var(--gutter);
   /* Sits on the painting: white ink over a light frosting, dark enough to read against the pale sky. */
   /* The page is already frosted and tinted; only darken the top edge a little more for the white text. */
   background: linear-gradient(rgba(20, 30, 30, 0.25), rgba(20, 30, 30, 0));
@@ -102,8 +103,8 @@ header.top h1.logo svg { width: 34px; height: 34px; }
 .tabs button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
 .status { margin-left: auto; color: var(--muted); font-size: 12px; }
 .status .error { color: var(--tag-red); }
-main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 26px 22px; align-items: start; }
+main { padding: 24px var(--gutter) 48px; max-width: 1600px; margin: 0 auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 44px 40px; align-items: start; }
 @media (max-width: 480px) { main { padding: 12px 16px; } .grid { grid-template-columns: 1fr; } }
 
 /* ---------- scrolls: parchment between two rolled rods (after the Magia scroll) ---------- */
@@ -304,7 +305,7 @@ select { font: inherit; font-size: 12px; background: var(--button); color: var(-
 .token-form .error { color: var(--tag-red); }
 
 /* Recently entrusted: each PR rolled up; merged ones carry the seal. */
-.closed-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+.closed-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
 @media (max-width: 800px) { .closed-list { grid-template-columns: 1fr; } }
 .closed-list li.rolled .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .closed-list { gap: 14px !important; padding: 0 6px !important; }
