@@ -344,7 +344,7 @@ select { font: inherit; font-size: 12px; background: var(--button); color: var(-
 }
 .closed-list li.rolled .title, .closed-list li.rolled .when { text-shadow: none; }
 .closed-list li.rolled .when { color: #4a4640; }
-.closed-list li.rolled .title { font-family: var(--font-title); font-weight: 600; font-size: 17px; }
+.closed-list li.rolled .title { font-family: var(--font-title); font-weight: 600; font-size: 17px; color: #6f695f; }
 .closed-list li.rolled .num { font-family: var(--font-title); font-size: 15px; font-weight: 700; font-variant-numeric: lining-nums; }
 .closed-list li.rolled .seal { position: absolute; left: 40px; top: 50%; width: 40px; height: 40px; font-size: 22px; }
 .closed-list li.rolled.unmerged { opacity: 0.6; padding-left: 22px; }
@@ -731,7 +731,7 @@ function renderPanel(card, forKey = '') {
   const historyLine = (entry) => {
     const where = entry.where.map((link) => `<a href="${esc(link.url)}" target="_blank" rel="noopener">${esc(link.label)}</a>`).join(', ')
     const what = entry.skipped ? 'Testing not needed' : `Passed testing${where ? ` on ${where}` : ''}`
-    return `<li>${entry.skipped ? '<i class="mark skip"></i>' : '<i class="mark done"></i>'} <a href="${esc(entry.url)}" target="_blank" rel="noopener">${esc(entry.sha)}</a> · ${ago(entry.createdAt)} — ${what}</li>`
+    return `<li><a href="${esc(entry.url)}" target="_blank" rel="noopener">${esc(entry.sha)}</a> · ${ago(entry.createdAt)} — ${what}</li>`
   }
   const history = testing.history.length
     ? `<div><h3>Past test comments</h3><ul class="history">${testing.history.map(historyLine).join('')}</ul></div>`
