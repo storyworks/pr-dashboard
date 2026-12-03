@@ -279,6 +279,8 @@ ul.items .act { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-
 }
 .stamp:hover::after, .stamp:focus-visible::after { opacity: 1; translate: -50% 0; }
 .stamp img { width: 100%; height: 100%; display: block; }
+/* Assigned but not yet approved: the reviewer's seal in charcoal. */
+.stamp[data-ink="charcoal"] img { filter: grayscale(1) brightness(0.42) contrast(1.25); }
 .stamp[data-toggle] { cursor: pointer; }
 .stamp[data-toggle]:hover, .stamp[data-toggle]:focus-visible { opacity: 1; filter: saturate(1.2); outline: none; }
 .stamp.fresh { animation: press 0.45s cubic-bezier(.3, 1.4, .5, 1) both; }
@@ -672,15 +674,19 @@ const STAMP_HINTS = { ci: 'CI', conflicts: 'No conflicts', threads: 'Threads', t
 function renderStamps(card, done) {
   const order = ['ci', 'conflicts', 'threads', 'reviewer', 'approval', 'testing']
   const sorted = [...done].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
+  const approvedBy = new Set(done.find((item) => item.key === 'approval')?.people?.map((person) => person.login) ?? [])
   const stamps = []
   const lines = []
   let panel = ''
   for (const item of sorted) {
     if (item.people?.length) {
+      // A reviewer's seal is charcoal until they approve; then it's replaced by their red APPROVED seal.
       const role = item.key === 'approval' ? 'approved' : 'assigned'
       for (const person of item.people) {
+        if (role === 'assigned' && approvedBy.has(person.login)) continue
         const label = `${role === 'approved' ? 'Approved by' : 'Reviewer:'} ${person.login}`
-        stamps.push(stamp(card, `${item.key}:${person.login}`, reviewerSeal(person, role, render), label, person.name))
+        const ink = role === 'assigned' ? ' data-ink="charcoal"' : ''
+        stamps.push(stamp(card, `${item.key}:${person.login}`, reviewerSeal(person, role, render), label, person.name, ink))
       }
       continue
     }
