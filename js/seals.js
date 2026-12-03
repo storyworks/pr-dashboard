@@ -17,6 +17,8 @@ const seal = (name) => `seals/${name}.webp${VERSION ? `?v=${VERSION}` : ''}`
 // done, charcoal while it isn't (failing, in conflict, running, open threads, untested, no reviewer).
 const NOT_YET = { ci: 'ci-running', conflicts: 'checking', threads: 'threads-open', testing: 'untested', reviewer: 'frame-unassigned' }
 export function checkSeal(item) {
+  // Open threads are counted in kanji numerals: 一 to 十, then 多 (many).
+  if (item.open) return seal(item.open > 10 ? 'threads-open-many' : `threads-open-${item.open}`)
   if (item.state === 'todo' || item.state === 'wait') {
     if (item.key === 'ci' && item.state === 'todo') return seal('ci-failed')
     if (item.key === 'conflicts' && item.state === 'todo') return seal('conflict')

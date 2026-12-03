@@ -335,6 +335,7 @@ function evaluateReview(pr, login) {
       state: 'todo',
       label: `Respond to ${toReply.length} review thread${plural(toReply.length)}`,
       short: 'Respond to threads',
+      open: unresolved.length,
       links: threadLinks(toReply),
       threads: threadLines(toReply, lastComment)
     })
@@ -344,6 +345,8 @@ function evaluateReview(pr, login) {
       key: 'threads-waiting',
       state: 'wait',
       label: `Waiting on a reply in ${waiting.length} thread${plural(waiting.length)}`,
+      // Carries the open-threads seal only when no thread is waiting on you.
+      open: toReply.length ? undefined : unresolved.length,
       links: threadLinks(waiting),
       threads: threadLines(waiting, (thread) => thread.first.nodes[0])
     })
