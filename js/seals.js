@@ -3,14 +3,26 @@
 // built once per avatar in the browser and kept for the page's life.
 
 const SIZE = 400 // seal images are 400px square, drawn from a 200-unit design
-const RED = [181, 57, 47]
+// Seal inks: red for done, charcoal for "not yet" (assigned, failed, in conflict).
+const INK = { red: [181, 57, 47], charcoal: [51, 48, 44] }
 
 const KANJI = { ci: 'ci', conflicts: 'conflicts', threads: 'threads' }
 
-// The seal image for a finished check, or null when it has no seal.
+// Seal images carry the deploy's version (this module is loaded as seals.js?v=...), so a redrawn seal
+// isn't hidden behind the old one in the browser cache.
+const VERSION = new URL(import.meta.url).searchParams.get('v') ?? ''
+const seal = (name) => `seals/${name}.webp${VERSION ? `?v=${VERSION}` : ''}`
+
+// The seal image for a check, or null when it has no seal. Failing CI and a conflict with main
+// get charcoal seals; other unfinished checks get none.
 export function checkSeal(item) {
-  if (KANJI[item.key]) return `seals/${KANJI[item.key]}.webp`
-  if (item.key === 'testing') return item.state === 'na' || item.skipped ? 'seals/skipped.webp' : 'seals/tested.webp'
+  if (item.state === 'todo') {
+    if (item.key === 'ci') return seal('ci-failed')
+    if (item.key === 'conflicts') return seal('conflict')
+    return null
+  }
+  if (KANJI[item.key]) return seal(KANJI[item.key])
+  if (item.key === 'testing') return item.state === 'na' || item.skipped ? seal('skipped') : seal('tested')
   return null
 }
 
@@ -28,9 +40,9 @@ export function reviewerSeal(person, role, onReady) {
         built.set(key, url)
         onReady()
       })
-      .catch(() => built.set(key, `seals/frame-${role}.webp`))
+      .catch(() => built.set(key, seal(`frame-${role}`)))
   }
-  return `seals/frame-${role}.webp`
+  return seal(`frame-${role}`)
 }
 
 function loadImage(src, cors) {
@@ -46,10 +58,10 @@ function loadImage(src, cors) {
 async function buildReviewerSeal(avatarUrl, role) {
   const [avatar, frame, mask] = await Promise.all([
     loadImage(avatarUrl, true),
-    loadImage(`seals/frame-${role}.webp`),
-    loadImage('seals/ink-mask.webp')
+    loadImage(seal(`frame-${role}`)),
+    loadImage(seal('ink-mask'))
   ])
-  const lines = lineDrawing(avatar)
+  const lines = lineDrawing(avatar, role === 'assigned' ? INK.charcoal : INK.red)
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = SIZE
   const ctx = canvas.getContext('2d')
@@ -72,9 +84,9 @@ async function buildReviewerSeal(avatarUrl, role) {
 }
 
 // Photo -> ink drawing: outlines from a difference of Gaussians, plus solid ink where the photo is
-// very dark (hair, glasses frames). Returns a canvas of red ink on transparent.
+// very dark (hair, glasses frames). Returns a canvas of ink on transparent.
 const N = 480
-function lineDrawing(img) {
+function lineDrawing(img, color) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = N
   const ctx = canvas.getContext('2d')
@@ -96,9 +108,9 @@ function lineDrawing(img) {
     }
   }
   for (let i = 0; i < grown.length; i++) {
-    data.data[i * 4] = RED[0]
-    data.data[i * 4 + 1] = RED[1]
-    data.data[i * 4 + 2] = RED[2]
+    data.data[i * 4] = color[0]
+    data.data[i * 4 + 1] = color[1]
+    data.data[i * 4 + 2] = color[2]
     data.data[i * 4 + 3] = grown[i] * 255
   }
   ctx.putImageData(data, 0, 0)

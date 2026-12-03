@@ -10,7 +10,7 @@ The first time you open it, paste a GitHub token with `repo` scope (`gh auth tok
 - **Ready to test:** each card shows a preview link (from the `Deploy Preview (<app>, N/merge)` check) or a stage link.
   - Stage readiness: has the `on stage` label → merged into `stage` → stage deploy for the PR's apps/APIs finished.
   - PRs with no preview that still need testing get `on stage` added automatically, once per PR, while the page is open.
-- **Tested:** set by a comment you post containing the hidden `<!-- pr-dashboard:tested sha=... -->` marker. **📋 Copy test comment** builds that comment for you. You can also use "Mark tested".
+- **Tested:** set by a comment you post containing the hidden `<!-- pr-dashboard:tested sha=... -->` marker. **Start test** copies that comment and opens the PR at its comment box, ready to paste. GitHub has no link that pre-fills a PR comment.
   - The tick stays across later commits unless they change app code in files this PR touches.
 - **Seals:** finished checks are stamped on the scroll instead of listed. CI, conflicts, threads and testing get a kanji seal (`seals/`). Each reviewer and approver gets a seal with their GitHub avatar redrawn as a line drawing, built in the browser (`js/seals.js`). The avatars load from avatars.githubusercontent.com without the token. Hovering a seal names what it stands for; click the 検 seal to see the test record.
 - **Your data:** manual overrides and the record of auto-labelled PRs are kept in this browser's localStorage.
