@@ -386,11 +386,11 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
 <!-- deploy.sh stamps this version; the import map makes every module load fresh after a deploy. -->
 <script type="importmap">
 { "imports": {
-  "./js/backend.js": "./js/backend.js?v=20261203025506",
-  "./js/data.js": "./js/data.js?v=20261203025506",
-  "./js/evaluate.js": "./js/evaluate.js?v=20261203025506",
-  "./js/seals.js": "./js/seals.js?v=20261203025506",
-  "./js/github.js": "./js/github.js?v=20261203025506"
+  "./js/backend.js": "./js/backend.js?v=20261203030038",
+  "./js/data.js": "./js/data.js?v=20261203030038",
+  "./js/evaluate.js": "./js/evaluate.js?v=20261203030038",
+  "./js/seals.js": "./js/seals.js?v=20261203030038",
+  "./js/github.js": "./js/github.js?v=20261203030038"
 } }
 </script>
 <script type="module">
@@ -399,7 +399,7 @@ import { AuthError, getRateLimits, getToken, setToken } from './js/github.js'
 import { checkSeal, reviewerSeal } from './js/seals.js'
 
 // When a newer version is deployed, refresh the cached page and reload into it.
-const VERSION = '20261203025506'
+const VERSION = '20261203030038'
 async function checkForUpdate() {
   try {
     const res = await fetch('./version.json', { cache: 'no-store' })
