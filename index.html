@@ -270,7 +270,7 @@ ul.items .text { display: grid; gap: 1px; }
 ul.items li > .mark { margin-top: 5px; }
 .mark.done { background: var(--matcha); }
 .mark.todo { background: var(--camellia); }
-.mark.wait { border: 1.5px solid var(--muted); }
+.hourglass { font-style: normal; font-size: 12px; line-height: 1; display: inline-block; margin-top: 4px; }
 .mark.na { background: var(--muted); height: 2px; vertical-align: 3px; }
 .mark.skip { background: var(--muted); }
 ul.items .text .small-link { font-weight: 400; }
@@ -616,7 +616,7 @@ function renderGhost(card, closed) {
 
 function itemIcon(item) {
   if (item.state === 'done') return '<i class="mark done" aria-label="done"></i>'
-  if (item.state === 'wait') return '<i class="mark wait" aria-label="waiting"></i>'
+  if (item.state === 'wait') return '<i class="hourglass" aria-label="waiting">⏳</i>'
   if (item.state === 'na') return '<i class="mark na" aria-label="not needed"></i>'
   if (item.tag === 'green') return '<i class="mark done" aria-label="ready"></i>'
   return '<i class="mark todo" aria-label="to do"></i>'
@@ -652,7 +652,7 @@ function renderItem(card, item) {
   const links = (item.links ?? []).map((link) => `<a class="chip" href="${esc(link.url)}" target="_blank" rel="noopener">${esc(link.label)} ↗</a>`).join('')
   const isToggle = panelFor(card, item) !== null
   const isOpen = expanded.has(`${card.number}:${item.key}`)
-  const link = item.link ? `<a class="small-link" href="${esc(item.link)}" target="_blank" rel="noopener">details ↗</a>` : ''
+  const link = item.link ? `<a class="small-link" href="${esc(item.link)}" target="_blank" rel="noopener" aria-label="details">↗</a>` : ''
   const detail = item.detail ? `<span class="small-link">${esc(item.detail)}</span>` : ''
   const act = renderActions(card, item.actions) + links
   // To-dos are already marked by their highlighted row, so only waits keep a status mark.

@@ -399,6 +399,11 @@ function reviewStatus(pr, requested, reviews) {
   for (const review of reviews) if (review.author?.login) users.set(review.author.login, review.author)
   const people = (logins) =>
     logins.map((login) => ({ login, avatar: users.get(login)?.avatarUrl ?? null, name: users.get(login)?.name?.trim().split(/\s+/)[0] || login }))
+  // First names in a sentence: "Siyang", "Siyang and Tataihono", "A, B and C".
+  const names = (logins) => {
+    const list = people(logins).map((person) => person.name)
+    return list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list.at(-1)}` : list[0] ?? 'your reviewer'
+  }
   items.push({ key: 'reviewer', state: 'done', label: `Reviewer: ${reviewerNames.join(', ')}`, people: people(reviewerNames) })
 
   const approvers = reviews.filter((review) => review.state === 'APPROVED').map((review) => review.author.login)
@@ -410,7 +415,7 @@ function reviewStatus(pr, requested, reviews) {
     const changers = reviews.filter((review) => review.state === 'CHANGES_REQUESTED').map((review) => review.author.login)
     const allReRequested = changers.every((login) => requested.includes(login))
     if (allReRequested) {
-      items.push({ key: 'approval', state: 'wait', label: `Waiting for review from ${changers.join(', ')}` })
+      items.push({ key: 'approval', state: 'wait', label: `Waiting for ${names(changers)} to approve` })
     } else {
       items.push({
         key: 'approval',
@@ -423,7 +428,7 @@ function reviewStatus(pr, requested, reviews) {
     }
     return items
   }
-  items.push({ key: 'approval', state: 'wait', label: `Waiting for review from ${requested.join(', ') || reviewerNames.join(', ')}` })
+  items.push({ key: 'approval', state: 'wait', label: `Waiting for ${names(requested.length ? requested : reviewerNames)} to approve` })
   return items
 }
 
