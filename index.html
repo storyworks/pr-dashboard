@@ -259,6 +259,15 @@ ul.items li.toggle:hover { background: #ffffff8c; }
 /* The testing panel opens inside the testing row, across all its columns. */
 li .panel { grid-column: 1 / -1; font-weight: 400; color: var(--text); font-size: 13px; }
 ul.items .act { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 220px; }
+/* Seals for finished checks, pressed along the top of the scroll. */
+.stamps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 1px; margin: 4px 0 10px; padding: 0 2px; }
+.stamp { width: 56px; height: 56px; flex: none; rotate: var(--tilt); mix-blend-mode: multiply; opacity: 0.92; }
+.stamp img { width: 100%; height: 100%; display: block; }
+.stamp[data-toggle] { cursor: pointer; }
+.stamp[data-toggle]:hover, .stamp[data-toggle]:focus-visible { opacity: 1; filter: saturate(1.2); outline: none; }
+.stamp.fresh { animation: press 0.45s cubic-bezier(.3, 1.4, .5, 1) both; }
+@keyframes press { from { scale: 1.7; opacity: 0; } 60% { opacity: 0.95; } to { scale: 1; opacity: 0.92; } }
+@media (prefers-reduced-motion: reduce) { .stamp.fresh { animation: none; } }
 ul.done-list { list-style: none; margin: 0 0 6px; padding: 0 6px; color: var(--muted); font-size: 12px; display: grid; gap: 1px; }
 .badges { margin: 6px 0 0; }
 .badges .badge { margin: 0 6px 0 0; }
@@ -362,12 +371,14 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
   "./js/backend.js": "./js/backend.js?v=20261203013359",
   "./js/data.js": "./js/data.js?v=20261203013359",
   "./js/evaluate.js": "./js/evaluate.js?v=20261203013359",
+  "./js/seals.js": "./js/seals.js?v=20261203013359",
   "./js/github.js": "./js/github.js?v=20261203013359"
 } }
 </script>
 <script type="module">
 import { getState, runAction } from './js/backend.js'
 import { AuthError, getRateLimits, getToken, setToken } from './js/github.js'
+import { checkSeal, reviewerSeal } from './js/seals.js'
 
 // When a newer version is deployed, refresh the cached page and reload into it.
 const VERSION = '20261203013359'
@@ -490,6 +501,7 @@ function render() {
   if (html === lastHtml) return
   lastHtml = html
   app.innerHTML = html
+  stampsPrimed = true
   fitCards()
 }
 let lastHtml = ''
@@ -621,6 +633,50 @@ function renderDone(card, item) {
   return `<li class="toggle"${toggleAttrs(card, item)}>${itemIcon(item)} ${esc(item.label)}${isOpen ? renderPanel(card) : ''}</li>`
 }
 
+// Finished checks are stamped on the scroll: a kanji seal per check, and a seal with each reviewer's face.
+// Each seal is tilted a little, the same way every render, as if pressed by hand.
+const seenStamps = new Set()
+let stampsPrimed = false
+function tilt(text) {
+  let hash = 0
+  for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) | 0
+  return (Math.abs(hash) % 17) - 8
+}
+function stamp(card, id, src, label, extra = '') {
+  const key = `${card.number}:${id}`
+  // A seal that appears while the page is open is pressed on; ones there at load just sit there.
+  const fresh = stampsPrimed && !seenStamps.has(key)
+  seenStamps.add(key)
+  return `<span class="stamp${fresh ? ' fresh' : ''}" style="--tilt:${tilt(key)}deg" title="${esc(label)}"${extra}><img src="${esc(src)}" alt="${esc(label)}"></span>`
+}
+function renderStamps(card, done) {
+  const order = ['ci', 'conflicts', 'threads', 'reviewer', 'approval', 'testing']
+  const sorted = [...done].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
+  const stamps = []
+  const lines = []
+  let panel = ''
+  for (const item of sorted) {
+    if (item.people?.length) {
+      const role = item.key === 'approval' ? 'approved' : 'assigned'
+      for (const person of item.people) {
+        const label = `${role === 'approved' ? 'Approved by' : 'Reviewer:'} ${person.login}`
+        stamps.push(stamp(card, `${item.key}:${person.login}`, reviewerSeal(person, role, render), label))
+      }
+      continue
+    }
+    const src = checkSeal(item)
+    if (!src) { lines.push(renderDone(card, item)); continue }
+    if (item.key === 'testing' && item.state === 'done') {
+      const key = `${card.number}:testing`
+      stamps.push(stamp(card, item.key, src, `${item.label} — click for the test record`, ` role="button" tabindex="0" data-toggle="${key}"`))
+      if (expanded.has(key)) panel = renderPanel(card, key)
+      continue
+    }
+    stamps.push(stamp(card, item.key, src, item.label))
+  }
+  return `${stamps.length ? `<div class="stamps">${stamps.join('')}</div>` : ''}${panel}${lines.length ? `<ul class="done-list">${lines.join('')}</ul>` : ''}`
+}
+
 function renderCard(card) {
   const merge = card.items.find((item) => item.key === 'merge')
   const todo = card.items.filter((item) => item.state === 'todo' && item !== merge)
@@ -639,7 +695,7 @@ function renderCard(card) {
       <a class="title" href="${esc(card.url)}" target="_blank" rel="noopener">${esc(card.title)}</a></div>
     <div class="face-body">
     ${card.autoLabeled || card.isDraft ? `<p class="badges">${card.autoLabeled ? '<span class="badge">auto-added on stage</span>' : ''}${card.isDraft ? '<span class="badge">draft</span>' : ''}</p>` : ''}
-    ${done.length ? `<ul class="done-list">${done.map((item) => renderDone(card, item)).join('')}</ul>` : ''}
+    ${done.length ? renderStamps(card, done) : ''}
     <ul class="items">${[...todo, ...wait].map((item) => renderItem(card, item)).join('')}</ul>
     </div>
     ${merge ? `<button class="merge-btn" data-action='${esc(JSON.stringify({ type: 'merge', number: card.number, sha: card.fullHeadSha, prId: card.prId, url: card.url }))}'>Merge it!</button>` : ''}
@@ -649,7 +705,7 @@ function renderCard(card) {
   </article>`
 }
 
-function renderPanel(card) {
+function renderPanel(card, forKey = '') {
   const testing = card.testing
   const ci = card.items.find((item) => item.key === 'ci')
   const failing = ci?.failing ?? []
@@ -670,7 +726,7 @@ function renderPanel(card) {
       <button class="btn primary" data-copy-comment="${card.number}">📋 Comment</button>
       ${renderActions(card, [{ type: 'skip-testing', label: `Skip at ${card.headSha}`, sha: card.fullHeadSha }])}
     </div>`
-  return `<section class="panel">
+  return `<section class="panel"${forKey ? ` data-for="${esc(forKey)}"` : ''}>
     ${todo}
     ${history}
     ${failing.length || card.warnings.length ? `<div><h3>Checks</h3><div class="failing">${failing
@@ -831,7 +887,7 @@ app.addEventListener('click', async (event) => {
     const before = paper()?.offsetHeight
     if (expanded.has(key)) {
       // Roll the paper up past the panel first, then take the panel away, so nothing on the scroll jumps.
-      const panel = toggle.querySelector(':scope > .panel')
+      const panel = toggle.querySelector(':scope > .panel') ?? app.querySelector(`.panel[data-for="${key}"]`)
       if (!before || !panel) { expanded.delete(key); return render() }
       panel.style.display = 'none'
       const after = paper().offsetHeight

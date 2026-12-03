@@ -392,11 +392,16 @@ function reviewStatus(pr, requested, reviews) {
     return items
   }
   const reviewerNames = [...new Set([...requested, ...reviews.map((review) => review.author?.login)])].filter(Boolean)
-  items.push({ key: 'reviewer', state: 'done', label: `Reviewer: ${reviewerNames.join(', ')}` })
+  // Avatars for the reviewer seals; teams have none and get a plain seal.
+  const avatars = new Map()
+  for (const node of pr.reviewRequests.nodes) if (node.requestedReviewer?.login) avatars.set(node.requestedReviewer.login, node.requestedReviewer.avatarUrl)
+  for (const review of reviews) if (review.author?.login) avatars.set(review.author.login, review.author.avatarUrl)
+  const people = (logins) => logins.map((login) => ({ login, avatar: avatars.get(login) ?? null }))
+  items.push({ key: 'reviewer', state: 'done', label: `Reviewer: ${reviewerNames.join(', ')}`, people: people(reviewerNames) })
 
   const approvers = reviews.filter((review) => review.state === 'APPROVED').map((review) => review.author.login)
   if (pr.reviewDecision === 'APPROVED' || (!pr.reviewDecision && approvers.length > 0)) {
-    items.push({ key: 'approval', state: 'done', label: `Approved by ${approvers.join(', ') || 'reviewer'}` })
+    items.push({ key: 'approval', state: 'done', label: `Approved by ${approvers.join(', ') || 'reviewer'}`, people: people(approvers) })
     return items
   }
   if (pr.reviewDecision === 'CHANGES_REQUESTED') {
@@ -472,7 +477,7 @@ export async function evaluatePr(pr, ctx) {
     items.push({ key: 'testing', state: 'na', label: 'No manual testing needed (no app code changed)' })
   } else if (tested.tested) {
     const what = tested.skipped ? 'Manual testing not needed' : 'Manually tested'
-    items.push({ key: 'testing', state: 'done', label: `${what} at ${tested.sha}${tested.carried ? ' (no app changes since)' : ''}` })
+    items.push({ key: 'testing', state: 'done', skipped: tested.skipped, label: `${what} at ${tested.sha}${tested.carried ? ' (no app changes since)' : ''}` })
   } else {
     const retest = tested.staleSha ? ` — re-test: ${tested.changedSince.length} file(s) changed since ${tested.staleSha}` : ''
     if (target === 'preview') {
