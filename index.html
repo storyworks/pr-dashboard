@@ -124,7 +124,14 @@ header.top h1.logo svg { width: 34px; height: 34px; }
 .roll-all:hover { background: rgba(255, 255, 255, 0.15); }
 .status { margin-left: auto; color: var(--muted); font-size: 12px; }
 .status .error { color: var(--tag-red); }
-main { padding: clamp(32px, 9vh, 110px) var(--gutter) 48px; max-width: 1600px; margin: 0 auto; }
+main { padding: clamp(28px, 5vh, 56px) var(--gutter) 48px; max-width: 1600px; margin: 0 auto; }
+/* The hour's verse: just the words, set as a quote on the cloth above the scrolls. */
+.verse { margin: clamp(28px, 6vh, 64px) auto 0; padding: 0 var(--gutter); max-width: 820px; text-align: center; color: #fff; }
+.verse blockquote {
+  margin: 0; font-family: var(--font-title); font-style: italic; font-weight: 500;
+  font-size: clamp(17px, 1.6vw, 21px); line-height: 1.45; text-wrap: balance; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.verse figcaption { margin-top: 8px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.7); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 44px 40px; align-items: start; }
 @media (max-width: 480px) { main { padding: 12px 16px; } .grid { grid-template-columns: 1fr; } }
 
@@ -346,7 +353,7 @@ select { font: inherit; font-size: 12px; background: var(--button); color: var(-
 
 /* Recently entrusted: each PR rolled up; merged ones carry the seal. */
 .closed-list { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 40px; }
-@media (max-width: 800px) { .closed-list { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .closed-list { grid-template-columns: minmax(0, 1fr); } }
 .closed-list li.rolled .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .closed-list { gap: 14px !important; padding: 0 6px !important; }
 .closed-list li.rolled {
@@ -393,6 +400,7 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
     </select></label>
   <button class="btn" id="sign-out" hidden>Forget token</button>
 </header>
+<figure class="verse" id="verse"><blockquote></blockquote><figcaption></figcaption></figure>
 <main id="app"></main>
 
 <!-- deploy.sh stamps this version; the import map makes every module load fresh after a deploy. -->
@@ -402,6 +410,7 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
   "./js/data.js": "./js/data.js?v=20261203083518",
   "./js/evaluate.js": "./js/evaluate.js?v=20261203083518",
   "./js/seals.js": "./js/seals.js?v=20261203083518",
+  "./js/verses.js": "./js/verses.js?v=20261203083518",
   "./js/github.js": "./js/github.js?v=20261203083518"
 } }
 </script>
@@ -409,6 +418,19 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
 import { getState, runAction } from './js/backend.js'
 import { AuthError, getRateLimits, getToken, setToken } from './js/github.js'
 import { checkSeal, reviewerSeal } from './js/seals.js'
+import { verseForNow } from './js/verses.js'
+
+// A verse to meditate on above the scrolls; a new one each hour (checked every minute).
+const verseEl = document.getElementById('verse')
+function showVerse() {
+  const [reference, text] = verseForNow()
+  if (verseEl.dataset.ref === reference) return
+  verseEl.dataset.ref = reference
+  verseEl.querySelector('blockquote').textContent = `“${text}”`
+  verseEl.querySelector('figcaption').textContent = `${reference}, CSB`
+}
+showVerse()
+setInterval(showVerse, 60_000)
 
 // When a newer version is deployed, refresh the cached page and reload into it.
 const VERSION = '20261203083518'

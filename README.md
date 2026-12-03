@@ -14,6 +14,7 @@ The first time you open it, paste a GitHub token with `repo` scope (`gh auth tok
   - The tick stays across later commits unless they change app code in files this PR touches.
 - **Seals:** every check is stamped on the scroll: red once done, charcoal while it isn't (failing, in conflict, running, open threads, untested, no reviewer). CI, conflicts, threads and testing get a kanji seal (`seals/`). Each reviewer and approver gets a seal with their GitHub avatar redrawn as a line drawing, built in the browser (`js/seals.js`). The avatars load from avatars.githubusercontent.com without the token. Hovering a seal names what it stands for; click the 検 seal to see the test record.
 - **Merge queue:** a queued PR shows its place in the queue. If the queue drops a PR you queued with the Merge button here, and every check is stamped, the card says so, names the failed checks and links to the failing job, until you queue it again or push a new commit.
+- **Verse:** a verse about work sits above the scrolls, a new one each hour (`js/verses.js`).
 - **Your data:** manual overrides and the record of auto-labelled PRs are kept in this browser's localStorage.
 
 ## Files
@@ -24,6 +25,7 @@ The first time you open it, paste a GitHub token with `repo` scope (`gh auth tok
 - `js/evaluate.js`: checklist and status logic
 - `js/backend.js`: builds the state and runs actions
 - `js/seals.js`: seal images for finished checks and reviewers
+- `js/verses.js`: the verses shown above the scrolls
 
 ## Deploying
 
