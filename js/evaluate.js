@@ -393,10 +393,12 @@ function reviewStatus(pr, requested, reviews) {
   }
   const reviewerNames = [...new Set([...requested, ...reviews.map((review) => review.author?.login)])].filter(Boolean)
   // Avatars for the reviewer seals; teams have none and get a plain seal.
-  const avatars = new Map()
-  for (const node of pr.reviewRequests.nodes) if (node.requestedReviewer?.login) avatars.set(node.requestedReviewer.login, node.requestedReviewer.avatarUrl)
-  for (const review of reviews) if (review.author?.login) avatars.set(review.author.login, review.author.avatarUrl)
-  const people = (logins) => logins.map((login) => ({ login, avatar: avatars.get(login) ?? null }))
+  // and the first word of their GitHub name, shown when hovering over their seal.
+  const users = new Map()
+  for (const node of pr.reviewRequests.nodes) if (node.requestedReviewer?.login) users.set(node.requestedReviewer.login, node.requestedReviewer)
+  for (const review of reviews) if (review.author?.login) users.set(review.author.login, review.author)
+  const people = (logins) =>
+    logins.map((login) => ({ login, avatar: users.get(login)?.avatarUrl ?? null, name: users.get(login)?.name?.trim().split(/\s+/)[0] || login }))
   items.push({ key: 'reviewer', state: 'done', label: `Reviewer: ${reviewerNames.join(', ')}`, people: people(reviewerNames) })
 
   const approvers = reviews.filter((review) => review.state === 'APPROVED').map((review) => review.author.login)

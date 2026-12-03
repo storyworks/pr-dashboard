@@ -260,8 +260,16 @@ ul.items li.toggle:hover { background: #ffffff8c; }
 li .panel { grid-column: 1 / -1; font-weight: 400; color: var(--text); font-size: 13px; }
 ul.items .act { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 220px; }
 /* Seals for finished checks, pressed along the top of the scroll. */
-.stamps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 1px; margin: 4px 0 10px; padding: 0 2px; }
-.stamp { width: 56px; height: 56px; flex: none; rotate: var(--tilt); mix-blend-mode: multiply; opacity: 0.92; }
+.stamps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; margin: 4px 0 10px; padding: 0 2px; }
+.stamp { position: relative; width: 46px; height: 46px; flex: none; rotate: var(--tilt); mix-blend-mode: multiply; opacity: 0.92; }
+/* On hover, the word that goes with the seal is brushed above it in ink: "CI" over PASSED. */
+.stamp::after {
+  content: attr(data-hint); position: absolute; left: 50%; bottom: calc(100% + 3px); z-index: 2;
+  translate: -50% 3px; rotate: calc(var(--tilt) * -1); white-space: nowrap; pointer-events: none;
+  font: 600 11px/1 system-ui, sans-serif; letter-spacing: 0.02em; color: #fbf6ec;
+  background: var(--sumi); padding: 3px 6px; border-radius: 3px; opacity: 0; transition: opacity 0.15s, translate 0.15s;
+}
+.stamp:hover::after, .stamp:focus-visible::after { opacity: 1; translate: -50% 0; }
 .stamp img { width: 100%; height: 100%; display: block; }
 .stamp[data-toggle] { cursor: pointer; }
 .stamp[data-toggle]:hover, .stamp[data-toggle]:focus-visible { opacity: 1; filter: saturate(1.2); outline: none; }
@@ -642,13 +650,15 @@ function tilt(text) {
   for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) | 0
   return (Math.abs(hash) % 17) - 8
 }
-function stamp(card, id, src, label, extra = '') {
+function stamp(card, id, src, label, hint, extra = '') {
   const key = `${card.number}:${id}`
   // A seal that appears while the page is open is pressed on; ones there at load just sit there.
   const fresh = stampsPrimed && !seenStamps.has(key)
   seenStamps.add(key)
-  return `<span class="stamp${fresh ? ' fresh' : ''}" style="--tilt:${tilt(key)}deg" title="${esc(label)}"${extra}><img src="${esc(src)}" alt="${esc(label)}"></span>`
+  return `<span class="stamp${fresh ? ' fresh' : ''}" style="--tilt:${tilt(key)}deg" data-hint="${esc(hint)}"${extra}><img src="${esc(src)}" alt="${esc(label)}"></span>`
 }
+// The word that completes each seal's label, shown above it on hover: "CI" over PASSED, and so on.
+const STAMP_HINTS = { ci: 'CI', conflicts: 'No conflicts', threads: 'Threads', testing: 'Testing' }
 function renderStamps(card, done) {
   const order = ['ci', 'conflicts', 'threads', 'reviewer', 'approval', 'testing']
   const sorted = [...done].sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key))
@@ -660,7 +670,7 @@ function renderStamps(card, done) {
       const role = item.key === 'approval' ? 'approved' : 'assigned'
       for (const person of item.people) {
         const label = `${role === 'approved' ? 'Approved by' : 'Reviewer:'} ${person.login}`
-        stamps.push(stamp(card, `${item.key}:${person.login}`, reviewerSeal(person, role, render), label))
+        stamps.push(stamp(card, `${item.key}:${person.login}`, reviewerSeal(person, role, render), label, person.name))
       }
       continue
     }
@@ -668,11 +678,11 @@ function renderStamps(card, done) {
     if (!src) { lines.push(renderDone(card, item)); continue }
     if (item.key === 'testing' && item.state === 'done') {
       const key = `${card.number}:testing`
-      stamps.push(stamp(card, item.key, src, `${item.label} — click for the test record`, ` role="button" tabindex="0" data-toggle="${key}"`))
+      stamps.push(stamp(card, item.key, src, `${item.label} — click for the test record`, item.skipped ? 'Testing' : 'Manually', ` role="button" tabindex="0" data-toggle="${key}"`))
       if (expanded.has(key)) panel = renderPanel(card, key)
       continue
     }
-    stamps.push(stamp(card, item.key, src, item.label))
+    stamps.push(stamp(card, item.key, src, item.label, STAMP_HINTS[item.key] ?? item.label))
   }
   return `${stamps.length ? `<div class="stamps">${stamps.join('')}</div>` : ''}${panel}${lines.length ? `<ul class="done-list">${lines.join('')}</ul>` : ''}`
 }

@@ -10,7 +10,7 @@ const KANJI = { ci: 'ci', conflicts: 'conflicts', threads: 'threads' }
 // The seal image for a finished check, or null when it has no seal.
 export function checkSeal(item) {
   if (KANJI[item.key]) return `seals/${KANJI[item.key]}.webp`
-  if (item.key === 'testing') return item.state === 'na' || item.skipped ? 'seals/not-needed.webp' : 'seals/tested.webp'
+  if (item.key === 'testing') return item.state === 'na' || item.skipped ? 'seals/skipped.webp' : 'seals/tested.webp'
   return null
 }
 
