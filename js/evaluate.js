@@ -516,9 +516,14 @@ export async function evaluatePr(pr, ctx) {
   const blocking = items.filter((item) => item.state === 'todo' || item.state === 'wait')
   const readyToMerge = blocking.length === 0 && !pr.isDraft
   const queued = pr.mergeQueueEntry
-  if (readyToMerge && queued) {
-    items.push({ key: 'queue', state: 'wait', label: `In the merge queue (position ${queued.position}, ${queued.state.toLowerCase().replace(/_/g, " ")})`, link: `${pr.url.replace(/\/pull\/\d+$/, '')}/queue/main` })
-  } else if (readyToMerge) items.push({ key: 'merge', state: 'todo', tag: 'green', label: 'Merge it', link: pr.url })
+  // Shown whenever it's queued, even if it was queued straight from GitHub with steps still open here.
+  if (queued) {
+    items.push({ key: 'queue', state: 'wait', label: `In the merge queue (position ${queued.position}, ${queued.state.toLowerCase().replace(/_/g, ' ')})`, link: `${pr.url.replace(/\/pull\/\d+$/, '')}/queue/main` })
+  } else {
+    const pulled = await pulledFromQueue(pr, commit, ctx.login)
+    if (pulled) items.push(pulled)
+    if (readyToMerge) items.push({ key: 'merge', state: 'todo', tag: 'green', label: pulled ? 'Merge again' : 'Merge it', link: pr.url })
+  }
 
   const moves = items.filter((item) => item.state === 'todo')
   const waits = items.filter((item) => item.state === 'wait')
@@ -561,6 +566,33 @@ export async function evaluatePr(pr, ctx) {
       commentDraft: buildCommentDraft(pr, steps, where)
     },
     autoLabeled
+  }
+}
+
+// The queue drops a PR when its checks fail against the latest main (or it conflicts). GitHub only notes
+// that on the timeline, so it's shown until the PR is queued again or gets a new commit.
+// Leaving the queue yourself isn't flagged.
+const QUEUE_BOT = 'github-merge-queue'
+async function pulledFromQueue(pr, commit, login) {
+  const event = pr.queueEvents?.nodes?.at(-1)
+  if (event?.__typename !== 'RemovedFromMergeQueueEvent') return null
+  if (commit?.committedDate && commit.committedDate > event.createdAt) return null
+  const by = event.actor?.login
+  if (by === login) return null
+  const reason = event.reason ?? ''
+  const item = { key: 'queue', state: 'todo', tag: 'red', short: 'Pulled from the merge queue' }
+  if (by && by !== QUEUE_BOT) return { ...item, label: `${by} removed it from the merge queue` }
+  if (reason === 'merge_conflict') return { ...item, label: 'Pulled from the merge queue — conflicts with main' }
+  if (reason !== 'failed_checks' || !event.beforeCommit?.oid) {
+    return { ...item, label: `Pulled from the merge queue${reason ? ` (${reason.replace(/_/g, ' ')})` : ''}` }
+  }
+  // The checks ran on the queue's own test commit, not the PR's head.
+  const runs = await fetchCheckRuns(event.beforeCommit.oid)
+  const failed = runs.filter((run) => run.status === 'completed' && !['success', 'skipped', 'neutral'].includes(run.conclusion))
+  return {
+    ...item,
+    label: `Pulled from the merge queue — ${failed.length ? `${failed.map((run) => run.name).join(', ')} failed` : 'checks failed'}`,
+    link: failed[0]?.url
   }
 }
 

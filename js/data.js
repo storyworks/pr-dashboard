@@ -12,6 +12,7 @@ query($mine: String!) {
     nodes {
       ... on PullRequest {
         number updatedAt headRefOid isDraft mergeable reviewDecision
+        mergeQueueEntry { state }
         reviewThreads(first: 100) { nodes { isResolved } }
         commits(last: 1) { nodes { commit { statusCheckRollup { state
           contexts(first: 100) { nodes { ... on CheckRun { name status conclusion } ... on StatusContext { context state } } }
@@ -34,6 +35,12 @@ query($n: Int!) {
       reviewThreads(first: 100) { nodes { isResolved first: comments(first: 1) { nodes { url author { login } body } } last: comments(last: 1) { nodes { url author { login } body } } } }
       files(first: 100) { totalCount nodes { path } }
       timelineItems(last: 40, itemTypes: [LABELED_EVENT]) { nodes { ... on LabeledEvent { createdAt label { name } } } }
+      queueEvents: timelineItems(last: 1, itemTypes: [ADDED_TO_MERGE_QUEUE_EVENT, REMOVED_FROM_MERGE_QUEUE_EVENT]) {
+        nodes {
+          __typename
+          ... on RemovedFromMergeQueueEvent { createdAt reason actor { login } beforeCommit { oid } }
+        }
+      }
       comments(last: 80) { nodes { author { login } body url createdAt } }
       commits(last: 1) {
         nodes {
@@ -92,12 +99,13 @@ const DETAIL_MAX_AGE_MS = 5 * 60_000
 const DETAIL_BUSY_AGE_MS = 5 * 60_000
 
 // Changes whenever anything shown on the card could change: a push, any single check (so a
-// preview link appears the moment its deploy finishes), a review, or a thread being resolved.
+// preview link appears the moment its deploy finishes), a review, a thread being resolved, or the
+// PR entering, moving through or leaving the merge queue.
 function fingerprint(light) {
   const rollup = light.commits?.nodes?.[0]?.commit?.statusCheckRollup
   const checks = (rollup?.contexts?.nodes ?? []).map((check) => `${check.name ?? check.context}:${check.status ?? ''}:${check.conclusion ?? check.state ?? ''}`).sort().join(',')
   const threads = (light.reviewThreads?.nodes ?? []).filter((thread) => !thread.isResolved).length
-  return [light.updatedAt, light.headRefOid, rollup?.state ?? 'NONE', checks, threads, light.mergeable, light.reviewDecision, light.isDraft].join('|')
+  return [light.updatedAt, light.headRefOid, rollup?.state ?? 'NONE', checks, threads, light.mergeable, light.reviewDecision, light.isDraft, light.mergeQueueEntry?.state ?? 'out'].join('|')
 }
 
 export async function fetchLight(login) {

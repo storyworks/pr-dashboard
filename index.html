@@ -745,7 +745,7 @@ function renderCard(card) {
     ${sealed.body}
     <ul class="items">${[...todo, ...wait].map((item) => renderItem(card, item)).join('')}</ul>
     </div>
-    ${merge ? `<button class="merge-btn" data-action='${esc(JSON.stringify({ type: 'merge', number: card.number, sha: card.fullHeadSha, prId: card.prId, url: card.url }))}'>Merge it!</button>` : ''}
+    ${merge ? `<button class="merge-btn" data-action='${esc(JSON.stringify({ type: 'merge', number: card.number, sha: card.fullHeadSha, prId: card.prId, url: card.url }))}'>${merge.label === 'Merge again' ? 'Merge again' : 'Merge it!'}</button>` : ''}
     </div>
     </div>
     <div class="rod bottom" title="${rolled ? 'Unroll' : 'Roll up'}"></div>
