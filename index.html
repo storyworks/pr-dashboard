@@ -80,8 +80,6 @@ header.top {
 header.top h1 { font-size: 16px; margin: 0; }
 header.top h1.logo { display: flex; color: var(--text); }
 header.top h1.logo svg { width: 34px; height: 34px; }
-.credit { text-align: center; font-size: 11px; color: var(--muted); margin: 24px 0 8px; }
-.credit a { color: inherit; }
 .tabs { display: flex; gap: 4px; }
 .tabs button {
   border: 1px solid var(--border); background: transparent; color: var(--text);
@@ -102,8 +100,8 @@ main { padding: 16px 20px 40px; max-width: 1600px; margin: 0 auto; }
   --text: var(--sumi); --muted: rgba(42, 41, 38, 0.62); --border: rgba(42, 41, 38, 0.16);
   --button: #ffffffa6; --button-hover: #ffffff; --code: #2a292610;
   --tag-red: var(--camellia); --tag-green: var(--matcha);
-  /* Lies on the table, lit from the top left. */
-  filter: drop-shadow(4px 8px 10px rgba(70, 60, 45, 0.16));
+  /* Lies on the table, lit from the top left: a tight contact shadow plus a soft one further out. */
+  filter: drop-shadow(1px 3px 3px rgba(40, 35, 28, 0.18)) drop-shadow(4px 12px 14px rgba(40, 35, 28, 0.2));
   color: var(--text);
 }
 .paper {
@@ -340,7 +338,6 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
   <button class="btn" id="sign-out" hidden>Forget token</button>
 </header>
 <main id="app"></main>
-<p class="credit">Brick icon by Zky Icon from <a href="https://thenounproject.com/" target="_blank" rel="noopener">Noun Project</a> (CC BY 3.0)</p>
 
 <!-- deploy.sh stamps this version; the import map makes every module load fresh after a deploy. -->
 <script type="importmap">
