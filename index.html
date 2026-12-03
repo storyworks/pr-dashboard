@@ -109,6 +109,12 @@ header.top h1.logo svg { width: 34px; height: 34px; }
   padding: 5px 12px; border-radius: 999px; cursor: pointer; font: inherit;
 }
 .tabs button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+/* Rolls every scroll up, or opens them all again. */
+.roll-all {
+  border: 1px solid var(--border); background: transparent; color: var(--text);
+  padding: 5px 12px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 13px;
+}
+.roll-all:hover { background: rgba(255, 255, 255, 0.15); }
 .status { margin-left: auto; color: var(--muted); font-size: 12px; }
 .status .error { color: var(--tag-red); }
 main { padding: clamp(32px, 9vh, 110px) var(--gutter) 48px; max-width: 1600px; margin: 0 auto; }
@@ -369,6 +375,7 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
     <button data-tab="mine" class="active">My Work</button>
     <button data-tab="review">To review</button>
   </nav>
+  <button class="roll-all" id="roll-all" hidden>Roll up all</button>
   <span class="status" id="status">Loading…</span>
   <label class="small-link" title="How often to refresh while this tab is visible">Refresh
     <select id="poll-ms">
@@ -512,6 +519,9 @@ function render() {
     button.textContent = `${button.dataset.tab === 'mine' ? 'My Work' : 'To review'} (${count})`
     button.classList.toggle('active', button.dataset.tab === tab)
   })
+  const rollAll = document.getElementById('roll-all')
+  rollAll.hidden = tab !== 'mine' || state.mine.length === 0
+  rollAll.textContent = state.mine.every((card) => rolledUp.has(card.number)) ? 'Unroll all' : 'Roll up all'
   // Only touch the page when something changed, so a refresh never swallows a click.
   const html = tab === 'mine' ? renderMine() : renderReview()
   if (html === lastHtml) return
@@ -853,6 +863,19 @@ function openTab(url) {
   if (opened) opened.opener = null
   else window.location.href = url
 }
+
+// Rolls every open scroll up, or, when they're all rolled already, opens them all.
+document.getElementById('roll-all').addEventListener('click', () => {
+  const rollUp = !state.mine.every((card) => rolledUp.has(card.number))
+  const now = Date.now()
+  for (const card of state.mine) {
+    if (rolledUp.has(card.number) === rollUp) continue
+    rollUp ? rolledUp.add(card.number) : rolledUp.delete(card.number)
+    toggledAt.set(card.number, now)
+  }
+  try { localStorage.setItem(ROLLED_KEY, JSON.stringify([...rolledUp])) } catch {}
+  render()
+})
 
 document.querySelector('.tabs').addEventListener('click', (event) => {
   const button = event.target.closest('button[data-tab]')
