@@ -955,8 +955,6 @@ app.addEventListener('click', async (event) => {
       action.reviewers = who.split(',').map((name) => name.trim()).filter(Boolean)
     }
     if (!confirm(describeAction(action))) return
-    // Open the PR now, while the click still counts as a user gesture, so it isn't blocked as a popup.
-    if (action.type === 'merge') openTab(action.url)
     return act(action, actionButton)
   }
 
