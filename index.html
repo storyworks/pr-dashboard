@@ -411,12 +411,12 @@ h2.section { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em;
 <!-- deploy.sh stamps this version; the import map makes every module load fresh after a deploy. -->
 <script type="importmap">
 { "imports": {
-  "./js/backend.js": "./js/backend.js?v=20261206221923",
-  "./js/data.js": "./js/data.js?v=20261206221923",
-  "./js/evaluate.js": "./js/evaluate.js?v=20261206221923",
-  "./js/seals.js": "./js/seals.js?v=20261206221923",
-  "./js/verses.js": "./js/verses.js?v=20261206221923",
-  "./js/github.js": "./js/github.js?v=20261206221923"
+  "./js/backend.js": "./js/backend.js?v=20261206222007",
+  "./js/data.js": "./js/data.js?v=20261206222007",
+  "./js/evaluate.js": "./js/evaluate.js?v=20261206222007",
+  "./js/seals.js": "./js/seals.js?v=20261206222007",
+  "./js/verses.js": "./js/verses.js?v=20261206222007",
+  "./js/github.js": "./js/github.js?v=20261206222007"
 } }
 </script>
 <script type="module">
@@ -438,7 +438,7 @@ showVerse()
 setInterval(showVerse, 60_000)
 
 // When a newer version is deployed, refresh the cached page and reload into it.
-const VERSION = '20261206221923'
+const VERSION = '20261206222007'
 async function checkForUpdate() {
   try {
     const res = await fetch('./version.json', { cache: 'no-store' })
