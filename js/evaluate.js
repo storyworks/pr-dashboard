@@ -545,7 +545,7 @@ export async function evaluatePr(pr, ctx) {
       if (stage.links) testLinks = stage.links
       items.push({ key: 'testing', ...stage, label: `${stage.label}${stage.ready ? retest : ''}` })
     } else {
-      items.push({ key: 'testing', state: 'wait', label: 'Working out where to test (CI still running)' })
+      items.push({ key: 'testing', state: 'wait', label: 'Setting up test environments' })
     }
   }
 
