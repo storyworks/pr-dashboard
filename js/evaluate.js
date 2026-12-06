@@ -467,15 +467,15 @@ export async function evaluatePr(pr, ctx) {
     // Danger fails a PR with no assignee; say so on the row and offer the fix there, not only in the expanded list.
     const dangerWantsAssignee = ci.failing.some((check) => /^danger$/i.test(check.name)) && pr.assignees.nodes.length === 0
     const actions = rerunIds.length ? [{ type: 'rerun', label: 'Re-run failed', runIds: rerunIds }] : []
-    if (dangerWantsAssignee) actions.unshift({ type: 'assign-me', label: 'Assign me' })
     items.push({
       key: 'ci',
       state: 'todo',
       tag: 'red',
-      label: `Fix CI: ${ci.failing.map((check) => check.name).join(', ')}${dangerWantsAssignee ? ' — no one is assigned' : ''}${waitToRerun}`,
+      label: `Fix CI: ${ci.failing.map((check) => check.name).join(', ')}${waitToRerun}`,
       short: 'Fix CI',
       failing: ci.failing,
-      actions
+      actions,
+      sub: dangerWantsAssignee ? { text: 'No one assigned', actions: [{ type: 'assign-me', label: 'Assign me' }] } : null
     })
   } else if (ci.running.length) {
     items.push({ key: 'ci', state: 'wait', label: `CI running (${ci.running.length})` })

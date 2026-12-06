@@ -271,6 +271,7 @@ ul.items li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; ga
 /* Every remaining to-do is highlighted; waits stay plain and muted. */
 ul.items li.todo { background: #ffffff8c; font-weight: 600; color: #6f695f; box-shadow: inset 2px 0 0 var(--camellia); grid-template-columns: minmax(0, 1fr) auto; padding-left: 12px; }
 ul.items li.wait { color: var(--muted); }
+ul.items li .sub { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: -2px; font-size: 12.5px; font-weight: 400; }
 ul.items .text { display: grid; gap: 1px; }
 /* Status marks: small swatches in the palette, like paper samples. */
 .mark { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 2px; flex: none; }
@@ -677,11 +678,13 @@ function renderItem(card, item) {
   const link = item.link ? `<a class="small-link" href="${esc(item.link)}" target="_blank" rel="noopener" aria-label="details">↗</a>` : ''
   const detail = item.detail ? `<span class="small-link">${esc(item.detail)}</span>` : ''
   const act = renderActions(card, item.actions) + links
+  // A smaller line under the heading, with its own fix beside it (e.g. Danger wants an assignee).
+  const sub = item.sub ? `<span class="sub"><span>${esc(item.sub.text)}</span><span class="act">${renderActions(card, item.sub.actions)}</span></span>` : ''
   // To-dos are already marked by their highlighted row, so only waits keep a status mark.
   const icon = item.state === 'todo' ? '' : `<span>${itemIcon(item)}</span>`
   return `<li class="${item.state}${isToggle ? ' toggle' : ''}"${isToggle ? toggleAttrs(card, item) : ''}>${icon}
     <span class="text"><span>${esc(item.label)} ${link}</span>${detail}</span>
-    <span class="act">${act}</span>${isToggle && isOpen ? panelFor(card, item) : ''}</li>`
+    <span class="act">${act}</span>${sub}${isToggle && isOpen ? panelFor(card, item) : ''}</li>`
 }
 
 function renderDone(card, item) {
@@ -948,9 +951,9 @@ app.addEventListener('click', async (event) => {
     const action = JSON.parse(actionButton.dataset.action)
     // There's no link to GitHub's reviewer picker, so this opens the PR to pick there.
     if (action.type === 'open-pr') return openTab(action.url)
-    // Queueing has an Undo on the card instead of a confirm, Undo itself needs none, and nor does asking Siyang.
+    // Queueing has an Undo on the card instead of a confirm; Undo, assigning yourself and asking Siyang need none.
     const askingSiyang = action.type === 'request-review' && action.reviewers?.join() === 'csiyang'
-    const instant = action.type === 'merge' || action.type === 'dequeue' || askingSiyang
+    const instant = action.type === 'merge' || action.type === 'dequeue' || action.type === 'assign-me' || askingSiyang
     if (!instant && !confirm(describeAction(action))) return
     return act(action, actionButton)
   }
