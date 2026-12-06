@@ -19,7 +19,7 @@ const TEST_APPS = ['journeys-admin', 'journeys']
 // Where a PR is in the merge queue, in words.
 const QUEUE_STATES = {
   QUEUED: 'In merge queue',
-  AWAITING_CHECKS: 'Awaiting checks',
+  AWAITING_CHECKS: 'Awaiting merge checks',
   MERGEABLE: 'Pass, merging soon',
   UNMERGEABLE: 'Failed, leaving queue',
   LOCKED: 'Merging now'
