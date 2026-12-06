@@ -481,6 +481,11 @@ export async function evaluatePr(pr, ctx) {
     .filter((preview) => preview.state === 'ready')
     .sort((a, b) => TEST_APPS.indexOf(a.app) - TEST_APPS.indexOf(b.app))
     .map((preview) => ({ label: preview.app, url: preview.url }))
+  // Previews run against stage data, so a journeys-only preview still needs stage admin to set up a journey to test with.
+  // It goes last: the first link is where the tested comment says you tested.
+  if (testLinks.length && !testLinks.some((link) => link.label === 'journeys-admin')) {
+    testLinks.push({ label: 'journeys-admin (stage)', url: STAGE_URLS['journeys-admin'] })
+  }
   let autoLabeled = Boolean(ctx.store.autoLabeled[pr.number])
 
   if (!needed) {

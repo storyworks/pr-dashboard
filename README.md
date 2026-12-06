@@ -7,7 +7,7 @@ The first time you open it, paste a GitHub token with `repo` scope (`gh auth tok
 ## How it works
 
 - **Polling:** every 5s while the tab is visible. It pauses when the tab is hidden and refreshes as soon as you come back.
-- **Ready to test:** each card shows a preview link (from the `Deploy Preview (<app>, N/merge)` check) or a stage link.
+- **Ready to test:** each card shows a preview link (from the `Deploy Preview (<app>, N/merge)` check) or a stage link. Previews use stage data, so a preview without journeys-admin also links stage admin, for setting up test journeys.
   - Stage readiness: has the `on stage` label → merged into `stage` → stage deploy for the PR's apps/APIs finished.
   - PRs with no preview that still need testing get `on stage` added automatically, once per PR, while the page is open.
 - **Tested:** set by a comment you post containing the hidden `<!-- pr-dashboard:tested sha=... -->` marker. **Start test** copies that comment and opens the PR at its comment box, ready to paste. GitHub has no link that pre-fills a PR comment.
