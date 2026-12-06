@@ -121,7 +121,11 @@ function evaluateChecks(pr, checks) {
   const failing = []
   const warnings = []
   const running = []
+  // Danger reports twice: the "danger" job and a "Danger" status it posts when done. While the job is
+  // re-running, the status still holds the old verdict, so it's left out until the job posts a new one.
+  const dangerRerunning = visible.some((check) => check.name === 'danger' && check.running)
   for (const check of visible) {
+    if (dangerRerunning && check.name === 'Danger') continue
     if (check.running) {
       running.push(check)
       continue
@@ -542,7 +546,7 @@ export async function evaluatePr(pr, ctx) {
   const queued = pr.mergeQueueEntry
   // Shown whenever it's queued, even if it was queued straight from GitHub with steps still open here.
   if (queued) {
-    items.push({ key: 'queue', state: 'wait', label: queued.position ? `In merge queue (position ${queued.position})` : 'In merge queue', link: `${pr.url.replace(/\/pull\/\d+$/, '')}/queue/main`, actions: [{ type: 'dequeue', label: 'Undo', prId: pr.id }], progress: queueProgress(queued) })
+    items.push({ key: 'queue', state: 'wait', label: queued.position ? `In merge queue (position ${queued.position})` : 'In merge queue', link: `${pr.url.replace(/\/pull\/\d+$/, '')}/queue/main`, actions: [{ type: 'dequeue', label: 'Undo', prId: pr.id }], progress: { ...queueProgress(queued), state: queued.state } })
   } else {
     // Only once every check is stamped, so it doesn't pile onto a card that still has work on it.
     const pulled = readyToMerge ? await pulledFromQueue(pr, commit, ctx) : null

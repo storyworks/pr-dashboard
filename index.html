@@ -692,10 +692,18 @@ function renderItem(card, item) {
     <span class="act">${act}</span>${sub}${progress}${isToggle && isOpen ? panelFor(card, item) : ''}</li>`
 }
 
-// A rough bar for the merge queue: the queue's own checks finished so far.
-function renderProgress({ done, total }) {
+// A rough bar for the merge queue: the queue's own checks finished so far, and where the PR is in the queue.
+// While checks run (AWAITING_CHECKS) the count says it all.
+const QUEUE_STATES = {
+  QUEUED: 'waiting its turn',
+  MERGEABLE: 'passed, merging soon',
+  UNMERGEABLE: 'failed, leaving the queue',
+  LOCKED: 'merging now'
+}
+function renderProgress({ done, total, state }) {
   const percent = Math.round((done / total) * 100)
-  return `<span class="sub progress"><span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><span style="width:${percent}%"></span></span><span class="progress-text">${done}/${total} checks</span></span>`
+  const status = QUEUE_STATES[state] ? ` · ${QUEUE_STATES[state]}` : ''
+  return `<span class="sub progress"><span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><span style="width:${percent}%"></span></span><span class="progress-text">${done}/${total} checks${status}</span></span>`
 }
 
 function renderDone(card, item) {
