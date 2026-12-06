@@ -16,6 +16,12 @@ const STAGE_URLS = {
 const DEFAULT_STAGE_URL = STAGE_URLS['journeys-admin']
 // The apps worth clicking through when testing by hand.
 const TEST_APPS = ['journeys-admin', 'journeys']
+// Your usual reviewer gets a one-click request; anyone else is picked on the PR itself.
+const USUAL_REVIEWER = { login: 'csiyang', name: 'Siyang' }
+const requestReviewActions = (pr) => [
+  { type: 'request-review', label: USUAL_REVIEWER.name, reviewers: [USUAL_REVIEWER.login] },
+  { type: 'open-pr', label: 'Other ↗', url: pr.url }
+]
 
 const IGNORED_CHECKS = /^(CodeRabbit|license\/cla|Infracost|collect-event)$/
 const WARNING_CHECKS = /^codecov\//
@@ -82,7 +88,7 @@ function dangerHint(pr) {
   }
   if (pr.reviewRequests.nodes.length === 0 && pr.latestOpinionatedReviews.nodes.length === 0) {
     reasons.push('no reviewer requested')
-    actions.push({ type: 'request-review', label: 'Request review' })
+    actions.push(...requestReviewActions(pr))
   }
   if (reasons.length === 0) return { hint: 'Check the PR title matches `type(scope): subject`', actions }
   return { hint: `Danger: ${reasons.join(', ')}. It re-runs by itself once fixed.`, actions }
@@ -390,7 +396,7 @@ function reviewStatus(pr, requested, reviews) {
   const items = []
 
   if (requested.length === 0 && reviews.length === 0) {
-    items.push({ key: 'reviewer', state: 'todo', tag: 'grey', label: 'Request a reviewer', actions: [{ type: 'request-review', label: 'Request review' }] })
+    items.push({ key: 'reviewer', state: 'todo', tag: 'grey', label: 'Request a reviewer', actions: requestReviewActions(pr) })
     items.push({ key: 'approval', state: 'wait', label: 'Approval (needs a reviewer first)' })
     return items
   }

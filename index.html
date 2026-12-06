@@ -228,7 +228,7 @@ main { padding: clamp(28px, 5vh, 56px) var(--gutter) 48px; max-width: 1600px; ma
 /* Fixed-height face so cards line up; the testing panel opens below it. */
 /* Every card face is as tall as the tallest one (set by fitCards), so nothing scrolls. */
 .face { min-height: var(--face-h, 0px); display: flex; flex-direction: column; }
-.face-body { flex: 1; padding: 6px 0 0; }
+.face-body { padding: 6px 0 0; }
 .face .title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .face .links { flex: none; }
 @keyframes pulse {
@@ -946,14 +946,8 @@ app.addEventListener('click', async (event) => {
   const actionButton = target.closest('[data-action]')
   if (actionButton) {
     const action = JSON.parse(actionButton.dataset.action)
-    if (action.type === 'request-review' && !action.reviewers?.length) {
-      let remembered = ''
-      try { remembered = localStorage.getItem('reviewer') ?? '' } catch {}
-      const who = prompt(`GitHub username to request review from on #${action.number}:`, remembered)
-      if (!who) return
-      try { localStorage.setItem('reviewer', who.trim()) } catch {}
-      action.reviewers = who.split(',').map((name) => name.trim()).filter(Boolean)
-    }
+    // There's no link to GitHub's reviewer picker, so this opens the PR to pick there.
+    if (action.type === 'open-pr') return openTab(action.url)
     if (!confirm(describeAction(action))) return
     return act(action, actionButton)
   }
