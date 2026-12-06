@@ -16,6 +16,11 @@ const STAGE_URLS = {
 const DEFAULT_STAGE_URL = STAGE_URLS['journeys-admin']
 // The apps worth clicking through when testing by hand.
 const TEST_APPS = ['journeys-admin', 'journeys']
+// 1st, 2nd, 3rd, 4th … 11th, 12th, 13th … 21st, 22nd.
+const ordinal = (n) => {
+  const teen = n % 100 >= 11 && n % 100 <= 13
+  return `${n}${teen ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] ?? 'th'}`
+}
 // Your usual reviewer gets a one-click request; anyone else is picked on the PR itself.
 const USUAL_REVIEWER = { login: 'csiyang', name: 'Siyang' }
 const requestReviewActions = (pr) => [
@@ -536,7 +541,7 @@ export async function evaluatePr(pr, ctx) {
   const queued = pr.mergeQueueEntry
   // Shown whenever it's queued, even if it was queued straight from GitHub with steps still open here.
   if (queued) {
-    items.push({ key: 'queue', state: 'wait', label: `In merge queue (position ${queued.position}, ${queued.state.toLowerCase().replace(/_/g, ' ')})`, link: `${pr.url.replace(/\/pull\/\d+$/, '')}/queue/main`, actions: [{ type: 'dequeue', label: 'Undo', prId: pr.id }] })
+    items.push({ key: 'queue', state: 'wait', label: `In merge queue (${queued.position ? `${ordinal(queued.position)}, ` : ''}${queued.state.toLowerCase().replace(/_/g, ' ')})`, link: `${pr.url.replace(/\/pull\/\d+$/, '')}/queue/main`, actions: [{ type: 'dequeue', label: 'Undo', prId: pr.id }] })
   } else {
     // Only once every check is stamped, so it doesn't pile onto a card that still has work on it.
     const pulled = readyToMerge ? await pulledFromQueue(pr, commit, ctx) : null
