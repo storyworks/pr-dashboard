@@ -79,7 +79,9 @@ function latestChecks(contexts) {
           workflow: ''
         }
     const existing = byName.get(check.name)
-    if (!existing || check.at > existing.at) byName.set(check.name, check)
+    // A re-run that's only queued has no start time yet, but it still replaces the finished run it repeats.
+    const newer = !existing || (check.running && !existing.running) || (check.running === existing.running && check.at > existing.at)
+    if (newer) byName.set(check.name, check)
   }
   return [...byName.values()]
 }
@@ -462,14 +464,18 @@ export async function evaluatePr(pr, ctx) {
     const flakyRuns = [...new Set(ci.failing.filter((check) => check.flaky && check.runId).map((check) => check.runId))]
     const rerunIds = flakyRuns.filter((runId) => !busyRuns.has(runId))
     const waitToRerun = flakyRuns.length > rerunIds.length ? ' — re-run once the rest of its run finishes' : ''
+    // Danger fails a PR with no assignee; say so on the row and offer the fix there, not only in the expanded list.
+    const dangerWantsAssignee = ci.failing.some((check) => /^danger$/i.test(check.name)) && pr.assignees.nodes.length === 0
+    const actions = rerunIds.length ? [{ type: 'rerun', label: 'Re-run failed', runIds: rerunIds }] : []
+    if (dangerWantsAssignee) actions.unshift({ type: 'assign-me', label: 'Assign me' })
     items.push({
       key: 'ci',
       state: 'todo',
       tag: 'red',
-      label: `Fix CI: ${ci.failing.map((check) => check.name).join(', ')}${waitToRerun}`,
+      label: `Fix CI: ${ci.failing.map((check) => check.name).join(', ')}${dangerWantsAssignee ? ' — no one is assigned' : ''}${waitToRerun}`,
       short: 'Fix CI',
       failing: ci.failing,
-      actions: rerunIds.length ? [{ type: 'rerun', label: 'Re-run failed', runIds: rerunIds }] : []
+      actions
     })
   } else if (ci.running.length) {
     items.push({ key: 'ci', state: 'wait', label: `CI running (${ci.running.length})` })
