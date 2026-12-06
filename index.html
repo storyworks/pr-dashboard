@@ -692,12 +692,10 @@ function renderItem(card, item) {
     <span class="act">${act}</span>${sub}${progress}${isToggle && isOpen ? panelFor(card, item) : ''}</li>`
 }
 
-// A rough bar for the merge queue: the queue's own checks finished so far, and GitHub's estimate of time left.
-function renderProgress({ done, total, secondsLeft }) {
+// A rough bar for the merge queue: the queue's own checks finished so far.
+function renderProgress({ done, total }) {
   const percent = Math.round((done / total) * 100)
-  const minutes = secondsLeft == null ? null : Math.max(1, Math.round(secondsLeft / 60))
-  const left = minutes == null ? '' : ` · ~${minutes} min left`
-  return `<span class="sub progress"><span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><span style="width:${percent}%"></span></span><span class="progress-text">${done}/${total} checks${left}</span></span>`
+  return `<span class="sub progress"><span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><span style="width:${percent}%"></span></span><span class="progress-text">${done}/${total} checks</span></span>`
 }
 
 function renderDone(card, item) {
