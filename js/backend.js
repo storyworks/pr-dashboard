@@ -115,6 +115,13 @@ export async function runAction(body) {
       saveStore()
       break
     }
+    case 'dequeue': {
+      await graphql('mutation($id: ID!) { dequeuePullRequest(input: { id: $id }) { clientMutationId } }', { id: String(body.prId) })
+      const { [number]: _, ...rest } = store.queuedHere
+      store.queuedHere = rest
+      saveStore()
+      break
+    }
     case 'skip-testing': {
       // Posts the skip as a PR comment, so deleting that comment on GitHub undoes it.
       const sha = String(body.sha ?? '').slice(0, 7)

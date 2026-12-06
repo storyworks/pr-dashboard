@@ -948,7 +948,10 @@ app.addEventListener('click', async (event) => {
     const action = JSON.parse(actionButton.dataset.action)
     // There's no link to GitHub's reviewer picker, so this opens the PR to pick there.
     if (action.type === 'open-pr') return openTab(action.url)
-    if (!confirm(describeAction(action))) return
+    // Queueing has an Undo on the card instead of a confirm, Undo itself needs none, and nor does asking Siyang.
+    const askingSiyang = action.type === 'request-review' && action.reviewers?.join() === 'csiyang'
+    const instant = action.type === 'merge' || action.type === 'dequeue' || askingSiyang
+    if (!instant && !confirm(describeAction(action))) return
     return act(action, actionButton)
   }
 
