@@ -1,6 +1,6 @@
 // Turns one PR's GitHub data into a dashboard card: a checklist of items,
 // each either your move ("todo"), someone else's ("wait"), finished ("done") or not applicable ("na").
-import { compare, fetchCheckRuns } from './data.js'
+import { compare, fetchCheckRuns, queueProgress } from './data.js'
 
 // A test comment's marker; " skip" means the comment said testing wasn't needed at that commit.
 export const TEST_MARKER = /<!--\s*pr-dashboard:tested sha=([0-9a-f]{7,40})(\s+skip)?\s*-->/
@@ -547,7 +547,7 @@ export async function evaluatePr(pr, ctx) {
   const queued = pr.mergeQueueEntry
   // Shown whenever it's queued, even if it was queued straight from GitHub with steps still open here.
   if (queued) {
-    items.push({ key: 'queue', state: 'wait', label: `In merge queue (${queued.position ? `${ordinal(queued.position)}, ` : ''}${queued.state.toLowerCase().replace(/_/g, ' ')})`, link: `${pr.url.replace(/\/pull\/\d+$/, '')}/queue/main`, actions: [{ type: 'dequeue', label: 'Undo', prId: pr.id }] })
+    items.push({ key: 'queue', state: 'wait', label: `In merge queue (${queued.position ? `${ordinal(queued.position)}, ` : ''}${queued.state.toLowerCase().replace(/_/g, ' ')})`, link: `${pr.url.replace(/\/pull\/\d+$/, '')}/queue/main`, actions: [{ type: 'dequeue', label: 'Undo', prId: pr.id }], progress: queueProgress(queued) })
   } else {
     // Only once every check is stamped, so it doesn't pile onto a card that still has work on it.
     const pulled = readyToMerge ? await pulledFromQueue(pr, commit, ctx) : null

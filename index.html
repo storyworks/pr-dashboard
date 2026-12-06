@@ -271,6 +271,10 @@ ul.items li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; ga
 /* Every remaining to-do is highlighted; waits stay plain and muted. */
 ul.items li.todo { background: #ffffff8c; font-weight: 600; color: #6f695f; box-shadow: inset 2px 0 0 var(--camellia); grid-template-columns: minmax(0, 1fr) auto; padding-left: 12px; }
 ul.items li.wait { color: var(--muted); }
+ul.items li .sub.progress { margin-top: 2px; justify-content: flex-start; font-size: 11.5px; }
+ul.items li .progress .bar { flex: 1; height: 5px; border-radius: 3px; background: rgba(51, 48, 44, 0.12); overflow: hidden; }
+ul.items li .progress .bar > span { display: block; height: 100%; background: var(--camellia); border-radius: 3px; transition: width 0.6s ease; }
+ul.items li .progress .progress-text { white-space: nowrap; }
 ul.items li .sub { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: -2px; font-size: 12.5px; font-weight: 400; }
 ul.items .text { display: grid; gap: 1px; }
 /* Status marks: small swatches in the palette, like paper samples. */
@@ -679,12 +683,21 @@ function renderItem(card, item) {
   const detail = item.detail ? `<span class="small-link">${esc(item.detail)}</span>` : ''
   const act = renderActions(card, item.actions) + links
   // A smaller line under the heading, with its own fix beside it (e.g. Danger wants an assignee).
+  const progress = item.progress?.total ? renderProgress(item.progress) : ''
   const sub = item.sub ? `<span class="sub"><span>${esc(item.sub.text)}</span><span class="act">${renderActions(card, item.sub.actions)}</span></span>` : ''
   // To-dos are already marked by their highlighted row, so only waits keep a status mark.
   const icon = item.state === 'todo' ? '' : `<span>${itemIcon(item)}</span>`
   return `<li class="${item.state}${isToggle ? ' toggle' : ''}"${isToggle ? toggleAttrs(card, item) : ''}>${icon}
     <span class="text"><span>${esc(item.label)} ${link}</span>${detail}</span>
-    <span class="act">${act}</span>${sub}${isToggle && isOpen ? panelFor(card, item) : ''}</li>`
+    <span class="act">${act}</span>${sub}${progress}${isToggle && isOpen ? panelFor(card, item) : ''}</li>`
+}
+
+// A rough bar for the merge queue: the queue's own checks finished so far, and GitHub's estimate of time left.
+function renderProgress({ done, total, secondsLeft }) {
+  const percent = Math.round((done / total) * 100)
+  const minutes = secondsLeft == null ? null : Math.max(1, Math.round(secondsLeft / 60))
+  const left = minutes == null ? '' : ` · ~${minutes} min left`
+  return `<span class="sub progress"><span class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><span style="width:${percent}%"></span></span><span class="progress-text">${done}/${total} checks${left}</span></span>`
 }
 
 function renderDone(card, item) {

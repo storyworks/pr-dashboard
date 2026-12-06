@@ -12,7 +12,7 @@ query($mine: String!) {
     nodes {
       ... on PullRequest {
         number updatedAt headRefOid isDraft mergeable reviewDecision
-        mergeQueueEntry { state }
+        mergeQueueEntry { state estimatedTimeToMerge headCommit { statusCheckRollup { contexts(first: 0) { checkRunCount checkRunCountsByState { state count } statusContextCount statusContextCountsByState { state count } } } } }
         reviewThreads(first: 100) { nodes { isResolved } }
         commits(last: 1) { nodes { commit { statusCheckRollup { state
           contexts(first: 100) { nodes { ... on CheckRun { name status conclusion } ... on StatusContext { context state } } }
@@ -27,7 +27,7 @@ query($n: Int!) {
   repository(owner: "JesusFilm", name: "core") {
     pullRequest(number: $n) {
       id number title url body isDraft createdAt updatedAt headRefName headRefOid mergeable reviewDecision
-      mergeQueueEntry { position state }
+      mergeQueueEntry { position state estimatedTimeToMerge headCommit { statusCheckRollup { contexts(first: 0) { checkRunCount checkRunCountsByState { state count } statusContextCount statusContextCountsByState { state count } } } } }
       assignees(first: 10) { nodes { login } }
       labels(first: 30) { nodes { name } }
       reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login name avatarUrl(size: 240) } ... on Team { name } } } }
@@ -98,6 +98,18 @@ let closedCache = { fetchedAt: 0, data: null }
 const DETAIL_MAX_AGE_MS = 5 * 60_000
 const DETAIL_BUSY_AGE_MS = 5 * 60_000
 
+// How far the queue's test commit has got: finished checks out of all of them, and GitHub's own estimate.
+const UNFINISHED = new Set(['QUEUED', 'IN_PROGRESS', 'PENDING', 'WAITING', 'ACTION_REQUIRED', 'EXPECTED'])
+export function queueProgress(entry) {
+  const contexts = entry?.headCommit?.statusCheckRollup?.contexts
+  const total = (contexts?.checkRunCount ?? 0) + (contexts?.statusContextCount ?? 0)
+  const unfinished = [...(contexts?.checkRunCountsByState ?? []), ...(contexts?.statusContextCountsByState ?? [])]
+    .filter((bucket) => UNFINISHED.has(bucket.state))
+    .reduce((sum, bucket) => sum + bucket.count, 0)
+  if (!entry) return null
+  return { done: total - unfinished, total, secondsLeft: entry.estimatedTimeToMerge ?? null }
+}
+
 // Changes whenever anything shown on the card could change: a push, any single check (so a
 // preview link appears the moment its deploy finishes), a review, a thread being resolved, or the
 // PR entering, moving through or leaving the merge queue.
@@ -105,7 +117,7 @@ function fingerprint(light) {
   const rollup = light.commits?.nodes?.[0]?.commit?.statusCheckRollup
   const checks = (rollup?.contexts?.nodes ?? []).map((check) => `${check.name ?? check.context}:${check.status ?? ''}:${check.conclusion ?? check.state ?? ''}`).sort().join(',')
   const threads = (light.reviewThreads?.nodes ?? []).filter((thread) => !thread.isResolved).length
-  return [light.updatedAt, light.headRefOid, rollup?.state ?? 'NONE', checks, threads, light.mergeable, light.reviewDecision, light.isDraft, light.mergeQueueEntry?.state ?? 'out'].join('|')
+  return [light.updatedAt, light.headRefOid, rollup?.state ?? 'NONE', checks, threads, light.mergeable, light.reviewDecision, light.isDraft, light.mergeQueueEntry?.state ?? 'out', queueProgress(light.mergeQueueEntry)?.done ?? ''].join('|')
 }
 
 export async function fetchLight(login) {
