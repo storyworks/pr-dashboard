@@ -451,13 +451,17 @@ export async function evaluatePr(pr, ctx) {
   if (pr.isDraft) items.push({ key: 'draft', state: 'todo', tag: 'grey', label: 'Mark ready for review', link: pr.url })
 
   const ci = evaluateChecks(pr, checks)
+  const busyRuns = new Set(checks.filter((check) => check.running && check.runId).map((check) => check.runId))
   if (ci.failing.length) {
-    const rerunIds = [...new Set(ci.failing.filter((check) => check.flaky && check.runId).map((check) => check.runId))]
+    // GitHub refuses to re-run a workflow run while any of its jobs are still going, so offer it only once the run is done.
+    const flakyRuns = [...new Set(ci.failing.filter((check) => check.flaky && check.runId).map((check) => check.runId))]
+    const rerunIds = flakyRuns.filter((runId) => !busyRuns.has(runId))
+    const waitToRerun = flakyRuns.length > rerunIds.length ? ' — re-run once the rest of its run finishes' : ''
     items.push({
       key: 'ci',
       state: 'todo',
       tag: 'red',
-      label: `Fix CI: ${ci.failing.map((check) => check.name).join(', ')}`,
+      label: `Fix CI: ${ci.failing.map((check) => check.name).join(', ')}${waitToRerun}`,
       short: 'Fix CI',
       failing: ci.failing,
       actions: rerunIds.length ? [{ type: 'rerun', label: 'Re-run failed', runIds: rerunIds }] : []
@@ -514,7 +518,7 @@ export async function evaluatePr(pr, ctx) {
           tag: 'red',
           label: 'Preview deploy failed',
           link: failed[0].logUrl,
-          actions: failed[0].runId ? [{ type: 'rerun', label: 'Re-run failed', runIds: [failed[0].runId] }] : []
+          actions: failed[0].runId && !busyRuns.has(failed[0].runId) ? [{ type: 'rerun', label: 'Re-run failed', runIds: [failed[0].runId] }] : []
         })
       } else items.push({ key: 'testing', state: 'wait', label: 'Waiting for preview deploy' })
     } else if (target === 'stage') {

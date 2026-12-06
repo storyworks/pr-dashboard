@@ -1,5 +1,5 @@
 // What used to be the local server: builds the dashboard state and runs actions, all in the browser.
-import { graphql, restWrite, REPO_SLUG } from './github.js'
+import { graphql, rest, restWrite, REPO_SLUG } from './github.js'
 import { fetchLight, fetchDetails, fetchStageRuns, fetchReviewPrs, fetchClosedPrs, invalidateClosed, invalidatePr } from './data.js'
 import { evaluatePr, evaluateReviewPr, isBusy } from './evaluate.js'
 
@@ -99,6 +99,9 @@ export async function runAction(body) {
     }
     case 'rerun':
       for (const runId of body.runIds ?? []) {
+        // The card can lag behind GitHub; ask first, so a run that's still going gets a plain answer.
+        const run = await rest(`repos/${REPO_SLUG}/actions/runs/${Number(runId)}`)
+        if (run.status !== 'completed') throw new Error(`“${run.name}” is still running. Re-run it once it finishes.`)
         await restWrite('POST', `repos/${REPO_SLUG}/actions/runs/${Number(runId)}/rerun-failed-jobs`)
       }
       break
