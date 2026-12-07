@@ -437,7 +437,22 @@ function reviewStatus(pr, requested, reviews) {
     return items
   }
   if (pr.reviewDecision === 'CHANGES_REQUESTED') {
-    const changers = reviews.filter((review) => review.state === 'CHANGES_REQUESTED').map((review) => review.author.login)
+    const changeReviews = reviews.filter((review) => review.state === 'CHANGES_REQUESTED')
+    const changers = changeReviews.map((review) => review.author.login)
+    // A review of the commit that's still the head hasn't seen any fix yet, so the move is to make the changes.
+    const unaddressed = changeReviews.filter((review) => review.commit?.oid && review.commit.oid === pr.headRefOid && !requested.includes(review.author.login))
+    if (unaddressed.length) {
+      items.push({
+        key: 'changes',
+        state: 'todo',
+        tag: 'purple',
+        label: `Make the changes ${names(unaddressed.map((review) => review.author.login))} asked for`,
+        short: 'Make requested changes',
+        link: unaddressed[0].url,
+        linkLabel: true
+      })
+      return items
+    }
     const allReRequested = changers.every((login) => requested.includes(login))
     if (allReRequested) {
       items.push({ key: 'approval', state: 'wait', label: `Waiting for ${names(changers)} to approve` })
