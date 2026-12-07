@@ -344,12 +344,30 @@ function evaluateReview(pr, login) {
   const toReply = unresolved.filter((thread) => lastComment(thread)?.author?.login !== login)
   const waiting = unresolved.filter((thread) => lastComment(thread)?.author?.login === login)
   const plural = (n) => (n === 1 ? '' : 's')
-  // Changes were requested and not re-requested yet. While threads still need your reply,
-  // that is the to-do; once none do, the to-do is asking for review again.
+  // Changes asked for in a review's body, on the commit that's still the head: no fix has been pushed yet.
+  const changeReviews = reviews.filter((review) => review.state === 'CHANGES_REQUESTED')
+  const unaddressed = changeReviews.filter((review) => review.commit?.oid && review.commit.oid === pr.headRefOid && !requested.includes(review.author.login))
+  const firstNames = unaddressed.map((review) => review.author?.name?.trim().split(/\s+/)[0] || review.author.login)
+  const feedbackOpen = unresolved.length + unaddressed.length
+  // Changes were requested and not re-requested yet. While feedback still needs your answer,
+  // that is the to-do; once none does, the to-do is asking for review again.
   const reRequest = items.findIndex((item) => item.key === 'approval' && item.state === 'todo')
-  if (reRequest !== -1 && toReply.length) items.splice(reRequest, 1)
-  if (pr.reviewThreads.nodes.length && !unresolved.length) {
-    items.push({ key: 'threads', state: 'done', label: 'All threads resolved' })
+  if (reRequest !== -1 && (toReply.length || unaddressed.length)) items.splice(reRequest, 1)
+  if ((pr.reviewThreads.nodes.length || changeReviews.length) && !feedbackOpen) {
+    items.push({ key: 'threads', state: 'done', label: 'All feedback resolved' })
+  }
+  if (unaddressed.length) {
+    items.push({
+      key: 'threads',
+      state: 'todo',
+      tag: 'purple',
+      label: `Make the changes ${firstNames.length > 1 ? `${firstNames.slice(0, -1).join(', ')} and ${firstNames.at(-1)}` : firstNames[0]} asked for`,
+      short: 'Make requested changes',
+      link: unaddressed[0].url,
+      linkLabel: true,
+      // The feedback seal goes on the first open-feedback row only.
+      open: feedbackOpen
+    })
   }
   if (toReply.length) {
     items.push({
@@ -357,7 +375,7 @@ function evaluateReview(pr, login) {
       state: 'todo',
       label: `Respond to ${toReply.length} review thread${plural(toReply.length)}`,
       short: 'Respond to threads',
-      open: unresolved.length,
+      open: unaddressed.length ? undefined : feedbackOpen,
       links: threadLinks(toReply),
       threads: threadLines(toReply, lastComment)
     })
@@ -368,7 +386,7 @@ function evaluateReview(pr, login) {
       state: 'wait',
       label: `Waiting on a reply in ${waiting.length} thread${plural(waiting.length)}`,
       // Carries the open-threads seal only when no thread is waiting on you.
-      open: toReply.length ? undefined : unresolved.length,
+      open: toReply.length || unaddressed.length ? undefined : feedbackOpen,
       links: threadLinks(waiting),
       threads: threadLines(waiting, (thread) => thread.first.nodes[0])
     })
@@ -437,22 +455,7 @@ function reviewStatus(pr, requested, reviews) {
     return items
   }
   if (pr.reviewDecision === 'CHANGES_REQUESTED') {
-    const changeReviews = reviews.filter((review) => review.state === 'CHANGES_REQUESTED')
-    const changers = changeReviews.map((review) => review.author.login)
-    // A review of the commit that's still the head hasn't seen any fix yet, so the move is to make the changes.
-    const unaddressed = changeReviews.filter((review) => review.commit?.oid && review.commit.oid === pr.headRefOid && !requested.includes(review.author.login))
-    if (unaddressed.length) {
-      items.push({
-        key: 'changes',
-        state: 'todo',
-        tag: 'purple',
-        label: `Make the changes ${names(unaddressed.map((review) => review.author.login))} asked for`,
-        short: 'Make requested changes',
-        link: unaddressed[0].url,
-        linkLabel: true
-      })
-      return items
-    }
+    const changers = reviews.filter((review) => review.state === 'CHANGES_REQUESTED').map((review) => review.author.login)
     const allReRequested = changers.every((login) => requested.includes(login))
     if (allReRequested) {
       items.push({ key: 'approval', state: 'wait', label: `Waiting for ${names(changers)} to approve` })
