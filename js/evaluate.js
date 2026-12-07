@@ -132,8 +132,10 @@ function evaluateChecks(pr, checks) {
   // Danger reports twice: the "danger" job and a "Danger" status it posts when done. While the job is
   // re-running, the status still holds the old verdict, so it's left out until the job posts a new one.
   const dangerRerunning = visible.some((check) => check.name === 'danger' && check.running)
+  let total = 0
   for (const check of visible) {
     if (dangerRerunning && check.name === 'Danger') continue
+    total++
     if (check.running) {
       running.push(check)
       continue
@@ -148,7 +150,7 @@ function evaluateChecks(pr, checks) {
     if (check.name === 'lint' && lintWorkCancelled) continue
     failing.push({ name: check.name, url: check.url, runId: check.runId, ...checkHint(check, pr) })
   }
-  return { failing, warnings, running }
+  return { failing, warnings, running, total }
 }
 
 // ---------- previews ----------
@@ -485,7 +487,7 @@ export async function evaluatePr(pr, ctx) {
       sub: dangerWantsAssignee ? { text: 'No one assigned', actions: [{ type: 'assign-me', label: 'Assign me' }] } : null
     })
   } else if (ci.running.length) {
-    items.push({ key: 'ci', state: 'wait', label: `CI running (${ci.running.length})` })
+    items.push({ key: 'ci', state: 'wait', label: 'CI running', progress: { done: ci.total - ci.running.length, total: ci.total } })
   } else {
     items.push({ key: 'ci', state: 'done', label: 'CI green' })
   }
