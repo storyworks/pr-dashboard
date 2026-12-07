@@ -31,7 +31,7 @@ query($n: Int!) {
       assignees(first: 10) { nodes { login } }
       labels(first: 30) { nodes { name } }
       reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login name avatarUrl(size: 240) } ... on Team { name } } } }
-      latestOpinionatedReviews(first: 20) { nodes { author { login avatarUrl(size: 240) ... on User { name } } state submittedAt url commit { oid } } }
+      latestOpinionatedReviews(first: 20) { nodes { author { login avatarUrl(size: 240) ... on User { name } } state submittedAt url body commit { oid } } }
       reviewThreads(first: 100) { nodes { isResolved first: comments(first: 1) { nodes { url author { login } body } } last: comments(last: 1) { nodes { url author { login } body } } } }
       files(first: 100) { totalCount nodes { path } }
       timelineItems(last: 40, itemTypes: [LABELED_EVENT]) { nodes { ... on LabeledEvent { createdAt label { name } } } }

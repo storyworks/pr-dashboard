@@ -347,7 +347,6 @@ function evaluateReview(pr, login) {
   // Changes asked for in a review's body, on the commit that's still the head: no fix has been pushed yet.
   const changeReviews = reviews.filter((review) => review.state === 'CHANGES_REQUESTED')
   const unaddressed = changeReviews.filter((review) => review.commit?.oid && review.commit.oid === pr.headRefOid && !requested.includes(review.author.login))
-  const firstNames = unaddressed.map((review) => review.author?.name?.trim().split(/\s+/)[0] || review.author.login)
   const feedbackOpen = unresolved.length + unaddressed.length
   // Changes were requested and not re-requested yet. While feedback still needs your answer,
   // that is the to-do; once none does, the to-do is asking for review again.
@@ -356,28 +355,18 @@ function evaluateReview(pr, login) {
   if ((pr.reviewThreads.nodes.length || changeReviews.length) && !feedbackOpen) {
     items.push({ key: 'threads', state: 'done', label: 'All feedback resolved' })
   }
-  if (unaddressed.length) {
+  // Threads waiting on you and review bodies asking for changes are one list: feedback to act on.
+  const reviewLines = unaddressed.map((review) => ({ author: review.author.login, summary: reviewSummary(review.body), url: review.url }))
+  const toActOn = [...reviewLines, ...threadLines(toReply, lastComment)].map((line, index) => ({ ...line, label: String(index + 1) }))
+  if (toActOn.length) {
     items.push({
       key: 'threads',
       state: 'todo',
-      tag: 'purple',
-      label: `Make the changes ${firstNames.length > 1 ? `${firstNames.slice(0, -1).join(', ')} and ${firstNames.at(-1)}` : firstNames[0]} asked for`,
-      short: 'Make requested changes',
-      link: unaddressed[0].url,
-      linkLabel: true,
-      // The feedback seal goes on the first open-feedback row only.
-      open: feedbackOpen
-    })
-  }
-  if (toReply.length) {
-    items.push({
-      key: 'threads',
-      state: 'todo',
-      label: `Respond to ${toReply.length} review thread${plural(toReply.length)}`,
-      short: 'Respond to threads',
-      open: unaddressed.length ? undefined : feedbackOpen,
-      links: threadLinks(toReply),
-      threads: threadLines(toReply, lastComment)
+      label: `Respond to ${toActOn.length} piece${plural(toActOn.length)} of feedback`,
+      short: 'Respond to feedback',
+      open: feedbackOpen,
+      links: toActOn.map((line) => ({ label: line.label, url: line.url })),
+      threads: toActOn
     })
   }
   if (waiting.length) {
@@ -386,12 +375,21 @@ function evaluateReview(pr, login) {
       state: 'wait',
       label: `Waiting on a reply in ${waiting.length} thread${plural(waiting.length)}`,
       // Carries the open-threads seal only when no thread is waiting on you.
-      open: toReply.length || unaddressed.length ? undefined : feedbackOpen,
+      open: toActOn.length ? undefined : feedbackOpen,
       links: threadLinks(waiting),
       threads: threadLines(waiting, (thread) => thread.first.nodes[0])
     })
   }
   return items
+}
+
+// What a review asking for changes is about. Review bots end each section with a tally like
+// "Spec: 1 existing Low finding; worst issue: failed retry feedback disappears", which names it best.
+function reviewSummary(body = '') {
+  const worst = [...(body ?? '').matchAll(/^\s*[\w ]+:\s*(\d+)[^;\n]*findings?;\s*worst issue:\s*(.+?)\.?\s*$/gim)]
+    .find((match) => Number(match[1]) > 0)?.[2]
+  if (worst) return worst.charAt(0).toUpperCase() + worst.slice(1)
+  return summarise(body)
 }
 
 // First sentence of a comment, with markdown, HTML, code and bot boilerplate stripped.
