@@ -293,7 +293,7 @@ async function evaluateTested(pr, history) {
   if (since.status !== 'unknown' && changed.length === 0) {
     return { tested: true, sha: shortSha(latest.sha), skipped: latest.skipped, carried: true }
   }
-  return { tested: false, staleSha: shortSha(latest.sha), changedSince: changed }
+  return { tested: false }
 }
 
 function buildCommentDraft(pr, steps, where) {
@@ -542,12 +542,11 @@ export async function evaluatePr(pr, ctx) {
     const what = tested.skipped ? 'Manual testing not needed' : 'Manually tested'
     items.push({ key: 'testing', state: 'done', skipped: tested.skipped, label: `${what} at ${tested.sha}${tested.carried ? ' (no app changes since)' : ''}` })
   } else {
-    const retest = tested.staleSha ? ` — re-test: ${tested.changedSince.length} file(s) changed since ${tested.staleSha}` : ''
     if (target === 'preview') {
       const ready = previews.filter((preview) => preview.state === 'ready')
       const deploying = previews.filter((preview) => preview.state === 'deploying')
       const failed = previews.filter((preview) => preview.state === 'failed')
-      if (ready.length) items.push({ key: 'testing', state: 'todo', tag: 'blue', label: `Test on preview${retest}`, links: testLinks, ready: true })
+      if (ready.length) items.push({ key: 'testing', state: 'todo', tag: 'blue', label: 'Test on preview', links: testLinks, ready: true })
       else if (deploying.length) items.push({ key: 'testing', state: 'wait', label: 'Preview deploying', link: deploying[0].logUrl })
       else if (failed.length) {
         items.push({
@@ -563,7 +562,7 @@ export async function evaluatePr(pr, ctx) {
       const stage = await evaluateStage(pr, ctx, projects, !pr.isDraft)
       if (stage.auto) autoLabeled = true
       if (stage.links) testLinks = stage.links
-      items.push({ key: 'testing', ...stage, label: `${stage.label}${stage.ready ? retest : ''}` })
+      items.push({ key: 'testing', ...stage })
     } else {
       items.push({ key: 'testing', state: 'wait', label: 'Setting up test environments' })
     }
