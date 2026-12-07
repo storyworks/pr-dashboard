@@ -487,7 +487,7 @@ export async function evaluatePr(pr, ctx) {
       sub: dangerWantsAssignee ? { text: 'No one assigned', actions: [{ type: 'assign-me', label: 'Assign me' }] } : null
     })
   } else if (ci.running.length) {
-    items.push({ key: 'ci', state: 'wait', label: 'CI running', progress: { done: ci.total - ci.running.length, total: ci.total } })
+    items.push({ key: 'ci', state: 'wait', label: `CI running (${ci.total - ci.running.length}/${ci.total} checks)` })
   } else {
     items.push({ key: 'ci', state: 'done', label: 'CI green' })
   }
